@@ -1,36 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Daywatch
 
-## Getting Started
+A morning reliability review for an operations lead. Open the page to see which service’s error rate rose most, inspect its daily readings, and compare it with the other services.
 
-First, run the development server:
+## Run locally
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+From the repository root, with Bun 1.3.6 and Node.js 22.12+ installed, run:
+
+```sh
+bun run demo
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+This installs locked dependencies and starts Next.js. Open [localhost:3000](http://localhost:3000), or the port printed by the server. No account, API key, or database setup is needed.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## What the numbers mean
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The supplied snapshot covers October 1–30, 2026. The three headline numbers cover October 24–30, the latest seven calendar days in the file. The chart gives the full 30-day context. Selecting a service updates the metrics, chart, finding, and table together.
 
-## Learn More
+- **Total requests** measures traffic exposed to service failures.
+- **Failed requests** counts reported errors, giving the absolute impact.
+- **Error rate** divides total errors by total requests. A quiet day and a high-traffic day contribute in proportion to their traffic.
 
-To learn more about Next.js, take a look at the following resources:
+The finding ranks increases in error rate against October 17–23, in percentage points. A service needs seven observed days in each week and nonzero traffic in both weeks. Search leads with 42,156 errors in 1,564,182 requests, up from 0.84% to 2.70% (+1.85 percentage points, calculated before rounding). An increase flags a place to investigate. The data provides no direct evidence of its cause.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Data handling
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The original [JSON file](data/service-usage.json) is included unchanged. Each reading represents a date, service and region. After cleanup, 238 of 241 rows contribute to the dashboard.
 
-## Deploy on Vercel
+| Observation | Treatment |
+| --- | --- |
+| Two identical payments-api readings on Oct 12 | Count one. |
+| On Oct 19, Payments-API and payments-api refer to the same normalized key but have different readings | Trim and lowercase service names, group by date/service/region, and exclude both conflicting readings. Neither has evidence of precedence. The API exposes both under datasetQuality.conflicts. |
+| Web-gateway has no Oct 19 reading | Leave the gap visible in the service chart. Oct 19 fleet totals use available readings. Both web-gateway and payments-api lack a complete comparison week. |
+| Two missing p95 latency values and one negative cost | Preserve source values. The chosen reliability metrics use request and error counts only. A negative charge could be a credit. |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Implementation and verification
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[The data module](src/lib/usage.ts) groups readings, calculates weighted rates, and compares the two weeks. The [dashboard](src/app/dashboard.tsx) receives the cleaned snapshot from its server page and filters it locally. The [API](src/app/api/usage/route.ts) serves the same readings at `GET /api/usage`. Add `?service=search` to filter. Unknown service names return HTTP 404. Quality metadata always describes the entire dataset.
+
+```sh
+bun test
+bun run lint
+bun run build
+```
+
+The two tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering and incomplete weeks. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
+
+## One change with more time
+
+I’d agree on a minimum error impact with the operations lead before ranking services. A low-volume service can have the largest percentage-point increase while another service affects many more requests.
