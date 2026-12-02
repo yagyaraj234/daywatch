@@ -35,9 +35,22 @@ The original [JSON file](data/service-usage.json) is included unchanged. Each re
 
 The [design system](DESIGN.md) documents the workspace layout, global CSS tokens, and custom dashboard components.
 
-## Implementation and verification
+## API
 
-[The data module](src/lib/usage.ts) groups readings, calculates weighted rates, and compares the two weeks. The [dashboard](src/app/dashboard.tsx) receives the cleaned snapshot from its server page and filters it locally. The [API](src/app/api/usage/route.ts) serves the same readings at `GET /api/usage`. Add `?service=search` to filter. Unknown service names return HTTP 404. Quality metadata always describes the entire dataset.
+The server normalizes the supplied JSON once. The morning review uses the same report function as the public review endpoint for its first render. Changing services fetches a new report. The browser formats values and switches charts locally.
+
+| Request | Response |
+| --- | --- |
+| `GET /api/review` | Fleet totals, reporting and comparison dates, ranked services, finding, daily coverage and weekly failure shares. Rates and shares are percentages. `changePp` is a percentage-point difference. Missing comparisons are `null`. |
+| `GET /api/review?service=search` | The same report for one service. The calendar stays anchored to the fleet's last reading. |
+| `GET /api/usage?service=search&q=southeast&page=2&pageSize=10` | Clean readings matching both filters. The response includes `rows`, `pagination` (page, pageSize, total and totalPages), and dataset-wide quality details. |
+| `GET /api/usage` | The full cleaned export in source order. Existing callers can still filter this export with `service`. |
+
+Usage records at `/records` fetch 25 rows per page. Search matches a case-insensitive substring in the service, region or ISO date. An exact service filter can be combined with search. The server filters first, then orders paginated results by newest date, service and region. Searching or changing services returns to page one. Search, service and page are shareable in the URL.
+
+Supply either pagination parameter to enable paging. Pages start at 1 and the page size defaults to 25, with a maximum of 100. Searches with no matches and pages beyond the last return HTTP 200 with empty rows. Unknown services return 404. Invalid pagination, unsupported or repeated parameters, and searches longer than 120 characters return 400 with an `error` message.
+
+## Verification
 
 ```sh
 bun test
@@ -45,7 +58,7 @@ bun run lint
 bun run build
 ```
 
-For the keyboard regression tests, install the test browser once with `bun x playwright install --only-shell chromium`, then run `bun run test:e2e`. The suite starts its own production server.
+For the HTTP and browser tests, install the test browser once with `bun x playwright install --only-shell chromium`, then run `bun run test:e2e`. The suite starts its own production server.
 
 The data tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering, incomplete weeks, empty snapshots, daily coverage, and error shares. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
 

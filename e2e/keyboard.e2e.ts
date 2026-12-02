@@ -23,7 +23,6 @@ for (const [width, height] of [
   }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await page.getByRole("link", { name: "Services", exact: true }).click();
     const services = page.getByRole("table").getByRole("button");
     await services.first().focus();
     const count = await services.count();
@@ -37,12 +36,12 @@ for (const [width, height] of [
   });
 }
 
-test("short desktop rail scrolls the focused API link into view", async ({
+test("short desktop header keeps the focused API link in view", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1120, height: 265 });
   await page.goto("/");
-  await page.getByRole("link", { name: "Data quality", exact: true }).focus();
+  await page.getByRole("link", { name: "Usage records", exact: true }).focus();
   await page.keyboard.press("Tab");
   await expectFocusVisible(page.getByRole("link", { name: "Usage API" }));
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(
