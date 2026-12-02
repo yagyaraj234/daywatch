@@ -1,0 +1,31 @@
+# Daywatch design system
+
+Daywatch is a ten-minute morning review. The first screen shows the reporting period, service filter, fleet totals, and the service with the largest rise in error rate.
+
+## Reference
+
+The desktop rail, inset workspace, compact page title, neutral surfaces, and blue primary controls follow the public [Worklist onboarding shell](https://worklist.in/onboarding). On small screens, section links move to a bottom navigation bar. Daywatch uses its own mark, components, icons, and operations content.
+
+## Tokens
+
+The source of truth is [globals.css](src/app/globals.css). Use its CSS custom properties when adding a surface or control.
+
+| Role | Tokens | Application |
+| --- | --- | --- |
+| Canvas and surfaces | `--bg` #fafafa, `--surface` #fff, `--surface-2` #f4f4f5, `--line` #e4e4e7 | Frame, white workspace, secondary fills, and dividers |
+| Text | `--fg` #171717, `--muted` #52525b, `--faint` #71717a | Primary values, supporting copy, and icons |
+| Action | `--accent` #2563eb, `--accent-ink`, `--accent-soft`, `--accent-line` | Focus, navigation, latest-week bars, and finding panel |
+| Button | `--btn-from`, `--btn-to`, `--btn-rim`, `--on-accent` | Blue gradient with a darker top stop for white-label contrast |
+| Data | `--chart-base`, `--warning`, `--warning-soft`, `--success` | Earlier readings, partial coverage, and signed changes |
+| Type | `--font-sans`, `--font-mono`, `--text-xs`, `--text-sm`, `--text-section`, `--text-title` | Locally served Geist, monospace chart ticks, 12px captions, 14px controls, 16px section titles, and 22px page titles |
+| Shape and spacing | `--s1` through `--s6`, `--s8`, `--radius-sm`, `--radius`, `--radius-lg`, `--shadow`, `--button-shadow` | 4px spacing scale, 6px navigation corners, 10px cards and controls, 14px workspace frame |
+
+## Components and behavior
+
+- **Workspace** holds the brand, section navigation, API link, and content. The 232px desktop rail switches to a sticky header and fixed bottom navigation below 1024px. Section anchors preserve the active service query. The skip link leads directly to the review.
+- **Metric** pairs an outline icon and label with a tabular value and a short explanation. Three columns become stacked rows on phones.
+- **Trend** uses blue for the latest seven days. Partial days have striped bars, a dashed baseline, and a visible coverage label. The daily table exposes exact values.
+- **Morning finding** uses the tinted panel for evidence and one primary action. Drilldown returns keyboard focus to the service selector. Filters survive refresh and browser navigation.
+- **Service breakdown** keeps identifiers left-aligned and numbers right-aligned. Signed values and explicit incomplete labels convey direction and coverage. Only the table scrolls horizontally on narrow screens.
+
+Shared components live in [ui.tsx](src/app/ui.tsx). Reporting components live in [dashboard.tsx](src/app/dashboard.tsx). Use native buttons, selects, links, and disclosures for their built-in keyboard behavior. Geist’s license is included with the [font](src/app/fonts/OFL.txt).
