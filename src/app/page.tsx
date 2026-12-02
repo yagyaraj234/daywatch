@@ -7,7 +7,7 @@ export default function Home() {
   return (
     <Suspense
       fallback={
-        <main>
+        <main className="state">
           <p>Loading morning review…</p>
         </main>
       }

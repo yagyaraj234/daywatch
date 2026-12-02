@@ -4,6 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
 import { report, type Usage } from "@/lib/usage";
 
+import { Icon, Metric, Workspace } from "./ui";
+
 const number = new Intl.NumberFormat("en-US");
 const pct = (n: number | null, digits = 2) =>
   n === null ? "—" : `${n.toFixed(digits)}%`;
@@ -29,19 +31,6 @@ const dateLabel = (date: string) =>
     timeZone: "UTC",
   });
 
-function Brand() {
-  return (
-    <span className="brand">
-      <span aria-hidden="true" className="mark">
-        <i />
-        <i />
-        <i />
-      </span>
-      Daywatch
-    </span>
-  );
-}
-
 function Trend({
   daily,
   start,
@@ -61,7 +50,7 @@ function Trend({
     Math.ceil(Math.max(...daily.map((d) => d.rate ?? 0)) * 2) / 2,
   );
   return (
-    <section className="panel trend">
+    <section id="trend" className="panel trend">
       <div className="panel-heading">
         <h2>Daily error rate</h2>
         <span className="legend">
@@ -172,7 +161,7 @@ export function Dashboard({
   const view = report(rows, service);
   if (!view)
     return (
-      <main>
+      <main className="state">
         <h1>Morning review</h1>
         <p>
           No usable readings in this snapshot. Check the{" "}
@@ -182,7 +171,7 @@ export function Dashboard({
     );
   if (service && !names.includes(service))
     return (
-      <main>
+      <main className="state">
         <h1>Unknown service</h1>
         <a href="/">View all services</a>
       </main>
@@ -190,193 +179,167 @@ export function Dashboard({
   const { finding, current } = view;
   const digits = finding ? comparisonDigits(finding.before, finding.rate) : 2;
   return (
-    <>
-      <header>
-        <div className="top">
-          <Brand />
-          <div className="nav-title">Operations</div>
-          <a className="api" href="/api/usage">
-            Usage API <span aria-hidden="true">↗</span>
-          </a>
+    <Workspace>
+      <div className="hero" id="overview" tabIndex={-1}>
+        <div>
+          <h1>Morning review</h1>
+          <p className="subtitle">
+            {dateLabel(view.start)} – {dateLabel(view.end)},{" "}
+            {view.end.slice(0, 4)} <span>·</span> Latest reporting week
+          </p>
         </div>
-      </header>
-      <main>
-        <div className="hero">
-          <div>
-            <p className="eyebrow">
-              <span className="status-dot" /> Operations overview
-            </p>
-            <h1>Morning review</h1>
-            <p className="subtitle">
-              {dateLabel(view.start)} – {dateLabel(view.end)},{" "}
-              {view.end.slice(0, 4)} <span>·</span> Latest reporting week
-            </p>
-          </div>
-          <label className="filter">
-            Service
-            <select
-              ref={selector}
-              value={service}
-              onChange={(e) => chooseService(e.target.value)}
-            >
-              <option value="">All services</option>
-              {names.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
+        <label className="filter">
+          Service
+          <select
+            ref={selector}
+            value={service}
+            onChange={(e) => chooseService(e.target.value)}
+          >
+            <option value="">All services</option>
+            {names.map((name) => (
+              <option key={name}>{name}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="metrics">
+        <Metric
+          label="Total requests"
+          value={number.format(current.requests)}
+          detail="Requests in the latest week"
+          icon="requests"
+        />
+        <Metric
+          label="Failed requests"
+          value={number.format(current.errors)}
+          detail="Reported request errors"
+          icon="errors"
+        />
+        <Metric
+          label="Error rate"
+          value={pct(current.rate)}
+          detail="Share of requests that failed"
+          icon="rate"
+        />
+      </div>
+      <div className="analysis">
+        <Trend
+          daily={view.daily}
+          start={view.start}
+          serviceCount={view.services.length}
+        />
+        <aside className="finding">
+          <p className="eyebrow">
+            <Icon name="trend" /> Morning finding
+          </p>
+          {finding && finding.delta !== null ? (
+            <>
+              <h2>{finding.name}</h2>
+              <p className="finding-lead">
+                {service
+                  ? "Error rate rose this week"
+                  : "Largest rise in error rate"}
+              </p>
+              <strong>{points(finding.delta)}</strong>
+              <p>
+                Up from <b>{pct(finding.before, digits)}</b> to{" "}
+                <b>{pct(finding.rate, digits)}</b> over the last two reporting
+                weeks.
+              </p>
+              {!service && (
+                <button
+                  type="button"
+                  onClick={() => chooseService(finding.name)}
+                >
+                  Review service <span aria-hidden="true">→</span>
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <h2>
+                {view.services.every((s) => s.delta === null)
+                  ? "Comparison unavailable"
+                  : "No increase"}
+              </h2>
+              <p>
+                {view.services.every((s) => s.delta === null)
+                  ? "A comparison needs seven reporting days in each week."
+                  : "The error rate held steady or fell compared with the previous week."}
+              </p>
+            </>
+          )}
+        </aside>
+      </div>
+      <section className="panel breakdown" id="services">
+        <div className="panel-heading">
+          <h2>Service breakdown</h2>
+          <span className="count">
+            {view.services.length}{" "}
+            {view.services.length === 1 ? "service" : "services"}
+          </span>
         </div>
-        <div className="metrics">
-          <article>
-            <p>
-              <i className="metric-mark volume" aria-hidden="true">
-                ⇄
-              </i>{" "}
-              Total requests
-            </p>
-            <strong>{number.format(current.requests)}</strong>
-            <small>Requests in the latest week</small>
-          </article>
-          <article>
-            <p>
-              <i className="metric-mark errors" aria-hidden="true">
-                !
-              </i>{" "}
-              Failed requests
-            </p>
-            <strong>{number.format(current.errors)}</strong>
-            <small>Reported request errors</small>
-          </article>
-          <article>
-            <p>
-              <i className="metric-mark rate" aria-hidden="true">
-                %
-              </i>{" "}
-              Error rate
-            </p>
-            <strong>{pct(current.rate)}</strong>
-            <small>Share of requests that failed</small>
-          </article>
-        </div>
-        <div className="analysis">
-          <Trend
-            daily={view.daily}
-            start={view.start}
-            serviceCount={view.services.length}
-          />
-          <aside className="finding">
-            <p className="eyebrow">
-              <span aria-hidden="true">◎</span> Morning finding
-            </p>
-            {finding && finding.delta !== null ? (
-              <>
-                <h2>{finding.name}</h2>
-                <p className="finding-lead">
-                  {service
-                    ? "Error rate rose this week"
-                    : "Largest rise in error rate"}
-                </p>
-                <strong>{points(finding.delta)}</strong>
-                <p>
-                  Up from <b>{pct(finding.before, digits)}</b> to{" "}
-                  <b>{pct(finding.rate, digits)}</b> over the last two reporting
-                  weeks.
-                </p>
-                {!service && (
-                  <button
-                    type="button"
-                    onClick={() => chooseService(finding.name)}
-                  >
-                    Review service <span aria-hidden="true">→</span>
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                <h2>
-                  {view.services.every((s) => s.delta === null)
-                    ? "Comparison unavailable"
-                    : "No increase"}
-                </h2>
-                <p>
-                  {view.services.every((s) => s.delta === null)
-                    ? "A comparison needs seven reporting days in each week."
-                    : "The error rate held steady or fell compared with the previous week."}
-                </p>
-              </>
-            )}
-          </aside>
-        </div>
-        <section className="panel breakdown">
-          <div className="panel-heading">
-            <h2>Service breakdown</h2>
-            <span className="count">
-              {view.services.length}{" "}
-              {view.services.length === 1 ? "service" : "services"}
-            </span>
-          </div>
-          <p className="muted">Latest week, ranked by change in error rate.</p>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Service</th>
-                  <th>Requests</th>
-                  <th>Errors</th>
-                  <th>Error rate</th>
-                  <th>Weekly change</th>
+        <p className="muted">Latest week, ranked by change in error rate.</p>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Service</th>
+                <th>Requests</th>
+                <th>Errors</th>
+                <th>Error rate</th>
+                <th>Weekly change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.services.map((s) => (
+                <tr key={s.name}>
+                  <th scope="row">
+                    <button
+                      className="service-name"
+                      type="button"
+                      onClick={() => chooseService(s.name)}
+                    >
+                      {s.name}
+                    </button>
+                  </th>
+                  <td>{number.format(s.requests)}</td>
+                  <td>{number.format(s.errors)}</td>
+                  <td>{pct(s.rate)}</td>
+                  <td>
+                    <span
+                      className={
+                        s.delta === null
+                          ? "unavailable"
+                          : s.delta > 0
+                            ? "up"
+                            : "down"
+                      }
+                    >
+                      {s.delta === null ? "Incomplete" : points(s.delta)}
+                    </span>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {view.services.map((s) => (
-                  <tr key={s.name}>
-                    <th scope="row">
-                      <button
-                        className="service-name"
-                        type="button"
-                        onClick={() => chooseService(s.name)}
-                      >
-                        {s.name}
-                      </button>
-                    </th>
-                    <td>{number.format(s.requests)}</td>
-                    <td>{number.format(s.errors)}</td>
-                    <td>{pct(s.rate)}</td>
-                    <td>
-                      <span
-                        className={
-                          s.delta === null
-                            ? "unavailable"
-                            : s.delta > 0
-                              ? "up"
-                              : "down"
-                        }
-                      >
-                        {s.delta === null ? "Incomplete" : points(s.delta)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-        <details className="quality">
-          <summary>Data quality notes</summary>
-          <p>
-            {duplicates} exact duplicate omitted. Two different records share
-            the payments-api key on Oct 19 after case normalization. Both are
-            excluded ({conflicts} disputed records). Web-gateway also has no Oct
-            19 reading. Totals use available observations. Weekly changes
-            require seven observed days in both weeks.
-          </p>
-          <p>
-            Two missing latency readings and one negative cost are preserved in
-            the API. Neither field enters the reliability metrics. Weekly change
-            is measured in percentage points (pp).
-          </p>
-        </details>
-      </main>
-    </>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <details className="quality">
+        <summary>Data quality notes</summary>
+        <p id="quality">
+          {duplicates} exact duplicate omitted. Two different records share the
+          payments-api key on Oct 19 after case normalization. Both are excluded
+          ({conflicts} disputed records). Web-gateway also has no Oct 19
+          reading. Totals use available observations. Weekly changes require
+          seven observed days in both weeks.
+        </p>
+        <p>
+          Two missing latency readings and one negative cost are preserved in
+          the API. Neither field enters the reliability metrics. Weekly change
+          is measured in percentage points (pp).
+        </p>
+      </details>
+    </Workspace>
   );
 }
