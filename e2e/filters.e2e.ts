@@ -55,3 +55,17 @@ test("search narrows the breakdown in place and opens a matching service", async
     "ledger",
   );
 });
+
+test("shared links show the server report for valid and incomplete dates", async ({
+  page,
+}) => {
+  await page.route("**/api/review**", (route) => route.abort());
+  const finding = page.getByRole("complementary").getByRole("heading");
+  await page.goto("/?from=2026-10-15&to=2026-10-15");
+  await expect(finding).toHaveText("ledger");
+  await page.goto("/?from=2026-10-15");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "Invalid date range",
+  );
+  await expect(finding).toHaveText("search");
+});

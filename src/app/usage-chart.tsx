@@ -12,7 +12,11 @@ import {
   Tooltip,
 } from "chart.js";
 import { useEffect, useRef, useState } from "react";
-import { dateLabel, pieSlices, type Review } from "./usage-chart-data";
+import type { Review } from "@/lib/dataset";
+import { dateLabel } from "./usage-chart-data";
+
+const share = (value: number | null) =>
+  value === null ? "—" : `${value.toFixed(1)}%`;
 
 Chart.register(
   LineController,
@@ -41,8 +45,7 @@ function dailyChart(
 ) {
   const style = getComputedStyle(canvas);
   const color = (name: string) => style.getPropertyValue(name).trim();
-  const isPartial = (i: number) =>
-    view.daily[i].reportingServices < view.services.length;
+  const isPartial = (i: number) => view.daily[i].partial;
   const recentColor = color("--accent");
   const colors = view.daily.map((day, i) =>
     isPartial(i)
@@ -58,7 +61,7 @@ function dailyChart(
       datasets: [
         {
           label: "Error rate",
-          data: view.daily.map((d) => d.rate),
+          data: view.daily.map((d) => d.errorRatePct),
           backgroundColor: colors,
           borderColor: recentColor,
           borderWidth: mode === "Line" ? 2 : 0,
@@ -111,14 +114,14 @@ function dailyChart(
 
 function pieChart(
   canvas: HTMLCanvasElement,
-  parts: ReturnType<typeof pieSlices>,
-  total: number,
+  parts: Review["failureShares"],
+  filtered: boolean,
 ) {
   const palette = getComputedStyle(canvas);
   return new Chart(canvas, {
     type: "pie",
     data: {
-      labels: parts.map((s) => s.label),
+      labels: parts.map((s) => (filtered ? dateLabel(s.key) : s.key)),
       datasets: [
         {
           data: parts.map((s) => s.errors),
@@ -138,7 +141,7 @@ function pieChart(
         tooltip: {
           callbacks: {
             label: (item) =>
-              `${count.format(Number(item.raw))} errors · ${((100 * Number(item.raw)) / total).toFixed(1)}%`,
+              `${count.format(Number(item.raw))} errors · ${share(parts[item.dataIndex].sharePct)}`,
           },
         },
       },
@@ -157,31 +160,22 @@ export function UsageChart({
   const [showValues, setShowValues] = useState(false);
   const ref = useRef<HTMLCanvasElement>(null);
   const pie = mode === "Pie";
-  const slices = pieSlices(view, filtered);
+  const slices = view.failureShares;
   const partialDays = view.daily.filter(
-    (d) =>
-      d.reportingServices < view.services.length &&
-      (!pie || d.date >= view.start),
+    (d) => d.partial && (!pie || d.date >= view.start),
   );
   const title = pie
-    ? filtered
-      ? "Errors by day"
-      : "Errors by service"
+    ? `${view.custom ? "Errors" : "Weekly errors"} by ${filtered ? "day" : "service"}`
     : "Daily error rate";
-  const share = (n: number) =>
-    view.current.errors
-      ? `${((100 * n) / view.current.errors).toFixed(1)}%`
-      : "—";
-
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas || showValues) return;
     const chart =
       mode === "Pie"
-        ? pieChart(canvas, slices, view.current.errors)
+        ? pieChart(canvas, slices, filtered)
         : dailyChart(canvas, mode, view);
     return () => chart.destroy();
-  }, [view, slices, mode, showValues]);
+  }, [view, slices, filtered, mode, showValues]);
 
   return (
     <section id="trend" className="panel trend">
@@ -231,17 +225,17 @@ export function UsageChart({
               <tbody>
                 {pie
                   ? slices.map((s) => (
-                      <tr key={s.label}>
-                        <td>{s.label}</td>
+                      <tr key={s.key}>
+                        <td>{filtered ? dateLabel(s.key) : s.key}</td>
                         <td>{count.format(s.errors)}</td>
-                        <td>{share(s.errors)}</td>
+                        <td>{share(s.sharePct)}</td>
                       </tr>
                     ))
                   : view.daily.map((d) => (
                       <tr key={d.date}>
                         <td>
                           {dateLabel(d.date)}
-                          {d.reportingServices < view.services.length && (
+                          {d.partial && (
                             <small className="coverage">
                               {partialLabel(
                                 d.reportingServices,
@@ -254,7 +248,9 @@ export function UsageChart({
                           {d.reportingServices ? count.format(d.requests) : "—"}
                         </td>
                         <td>
-                          {d.rate === null ? "—" : `${d.rate.toFixed(2)}%`}
+                          {d.errorRatePct === null
+                            ? "—"
+                            : `${d.errorRatePct.toFixed(2)}%`}
                         </td>
                       </tr>
                     ))}
@@ -279,13 +275,13 @@ export function UsageChart({
             {pie && (
               <ul className="pie-key" aria-label="Failure shares">
                 {slices.map((s, i) => (
-                  <li key={s.label}>
+                  <li key={s.key}>
                     <i
                       aria-hidden="true"
                       style={{ backgroundColor: `var(--slice-${i % 8})` }}
                     />
-                    <span>{s.label}</span>
-                    <b>{share(s.errors)}</b>
+                    <span>{filtered ? dateLabel(s.key) : s.key}</span>
+                    <b>{share(s.sharePct)}</b>
                   </li>
                 ))}
               </ul>

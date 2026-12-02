@@ -2,14 +2,13 @@
 
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
-import { report, type Usage } from "@/lib/usage";
-
+import type { ReviewResponse } from "@/lib/dataset";
 import { DateFilter } from "./date-filter";
 import { ServiceFilter } from "./service-filter";
 import { Icon, Metric, Workspace } from "./ui";
-
 import { UsageChart } from "./usage-chart";
 import { dateLabel } from "./usage-chart-data";
+import { reviewUrl, updateQuery, useApi } from "./use-api";
 
 const number = new Intl.NumberFormat("en-US");
 const pct = (n: number | null, digits = 2) =>
@@ -29,43 +28,28 @@ function points(n: number) {
     return n > 0 ? "↑ <0.01 pp" : "↓ <0.01 pp";
   return `${n > 0 ? "+" : ""}${n.toFixed(2)} pp`;
 }
-
-function updateFilters(filters: Record<string, string>) {
-  const url = new URL(window.location.href);
-  for (const [key, value] of Object.entries(filters)) {
-    if (value) url.searchParams.set(key, value);
-    else url.searchParams.delete(key);
-  }
-  if (url.href !== window.location.href)
-    window.history.pushState(null, "", url);
-}
-
-export function Dashboard({
-  rows,
-  duplicates,
-  conflicts,
-}: {
-  rows: Usage[];
-  duplicates: number;
-  conflicts: number;
-}) {
+export function Dashboard({ initial }: { initial: ReviewResponse }) {
   const params = useSearchParams();
-  const service = params.get("service")?.trim().toLowerCase() ?? "";
-  const range =
-    params.has("from") || params.has("to")
-      ? { from: params.get("from") ?? "", to: params.get("to") ?? "" }
-      : undefined;
+  const requested = params.get("service")?.trim().toLowerCase() ?? "";
+  const from = params.get("from");
+  const to = params.get("to");
+  const url = reviewUrl(requested, from, to);
+  const request = useApi(url, { url, data: initial });
+  const {
+    service,
+    serviceNames: names,
+    review: view,
+    datasetQuality: { duplicates, conflicts },
+  } = request.data ?? initial;
   const selector = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   function chooseService(next: string) {
     setSearch("");
-    updateFilters({ service: next });
+    updateQuery({ service: next });
     selector.current?.focus();
   }
-  const names = [...new Set(rows.map((r) => r.service))].sort();
-  const view = report(rows, service, range);
   if (!view)
     return (
       <main className="state">
@@ -76,19 +60,14 @@ export function Dashboard({
         </p>
       </main>
     );
-  if (service && !names.includes(service))
-    return (
-      <main className="state">
-        <h1>Unknown service</h1>
-        <a href="/">View all services</a>
-      </main>
-    );
   const { finding, current, hasReadings } = view;
   const query = search.trim().toLowerCase();
   const matchingServices = view.services.filter((s) => s.name.includes(query));
-  const digits = finding ? comparisonDigits(finding.before, finding.rate) : 2;
+  const digits = finding
+    ? comparisonDigits(finding.previousErrorRatePct, finding.errorRatePct)
+    : 2;
   return (
-    <Workspace inert={pickerOpen}>
+    <Workspace inert={pickerOpen} page="review" service={requested}>
       <div className="hero" id="overview" tabIndex={-1}>
         <div>
           <h1>Morning review</h1>
@@ -101,21 +80,24 @@ export function Dashboard({
           </p>
         </div>
       </div>
-      {range && !view.custom && (
-        <p role="alert" className="coverage">
-          Invalid date range. Showing the latest reporting week. Choose dates
-          between {dateLabel(view.first)} and {dateLabel(view.last)}.
-        </p>
-      )}
+      {(from !== null || to !== null) &&
+        !request.pending &&
+        !request.error &&
+        !view.custom && (
+          <p role="alert" className="coverage">
+            Invalid date range. Showing the latest reporting week. Choose dates
+            between {dateLabel(view.first)} and {dateLabel(view.last)}.
+          </p>
+        )}
       <div className="review-filters">
         <DateFilter
           view={view}
           onChange={(next) =>
-            updateFilters({ from: next?.from ?? "", to: next?.to ?? "" })
+            updateQuery({ from: next?.from ?? "", to: next?.to ?? "" })
           }
         />
         <ServiceFilter
-          service={service}
+          service={requested}
           names={names}
           triggerRef={selector}
           open={pickerOpen}
@@ -123,6 +105,23 @@ export function Dashboard({
           onChange={chooseService}
         />
       </div>
+      {request.pending && (
+        <output className="request-status">
+          Loading review for {requested || "all services"}. Showing{" "}
+          {service || "all services"} for {dateLabel(view.start)} –{" "}
+          {dateLabel(view.end)}…
+        </output>
+      )}
+      {request.error && (
+        <p className="request-status" role="alert">
+          Couldn’t load the review for {requested || "all services"}. Showing{" "}
+          {service || "all services"} for {dateLabel(view.start)} –{" "}
+          {dateLabel(view.end)}.{" "}
+          <button type="button" onClick={request.retry}>
+            Retry
+          </button>
+        </p>
+      )}
       <div className="metrics">
         <Metric
           label="Total requests"
@@ -138,7 +137,7 @@ export function Dashboard({
         />
         <Metric
           label="Error rate"
-          value={pct(current.rate)}
+          value={pct(current.errorRatePct)}
           detail="Share of requests that failed"
           icon="rate"
         />
@@ -149,18 +148,18 @@ export function Dashboard({
           <p className="eyebrow">
             <Icon name="trend" /> Morning finding
           </p>
-          {finding && finding.delta !== null ? (
+          {finding && finding.changePp !== null ? (
             <>
               <h2>{finding.name}</h2>
               <p className="finding-lead">
                 {service ? "Error rate rose" : "Largest rise in error rate"}
               </p>
-              <strong>{points(finding.delta)}</strong>
+              <strong>{points(finding.changePp)}</strong>
               <p>
-                Up from <b>{pct(finding.before, digits)}</b> to{" "}
-                <b>{pct(finding.rate, digits)}</b>. Previous period ran from{" "}
-                {dateLabel(view.previousStart)} to {dateLabel(view.previousEnd)}
-                .
+                Up from <b>{pct(finding.previousErrorRatePct, digits)}</b> to{" "}
+                <b>{pct(finding.errorRatePct, digits)}</b>. Previous period ran
+                from {dateLabel(view.previousStart)} to{" "}
+                {dateLabel(view.previousEnd)}.
               </p>
               {!service && (
                 <button
@@ -176,12 +175,12 @@ export function Dashboard({
               <h2>
                 {!hasReadings
                   ? "No readings in this period"
-                  : view.services.every((s) => s.delta === null)
+                  : !view.hasComparison
                     ? "Comparison unavailable"
                     : "No increase"}
               </h2>
               <p>
-                {view.services.every((s) => s.delta === null)
+                {!view.hasComparison
                   ? "A comparison needs readings on every day and some traffic in both periods."
                   : "Comparable error rates held steady or fell from the previous period."}
               </p>
@@ -241,18 +240,18 @@ export function Dashboard({
                   </th>
                   <td>{s.observedDays ? number.format(s.requests) : "—"}</td>
                   <td>{s.observedDays ? number.format(s.errors) : "—"}</td>
-                  <td>{pct(s.rate)}</td>
+                  <td>{pct(s.errorRatePct)}</td>
                   <td>
                     <span
                       className={
-                        s.delta === null
+                        s.changePp === null
                           ? "unavailable"
-                          : s.delta > 0
+                          : s.changePp > 0
                             ? "up"
                             : "down"
                       }
                     >
-                      {s.delta === null ? "Incomplete" : points(s.delta)}
+                      {s.changePp === null ? "Incomplete" : points(s.changePp)}
                     </span>
                   </td>
                 </tr>

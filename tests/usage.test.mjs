@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pieSlices } from "../src/app/usage-chart-data.ts";
 import { normalize, report } from "../src/lib/usage.ts";
 
 const sample = {
@@ -37,13 +36,17 @@ test("filter uses the dataset clock, weights rates by requests and suppresses in
   }));
   const input = [...rows, { ...rows[0], service: "ledger" }];
   const result = report(input, "search");
-  assert.deepEqual(result.current, { requests: 1000, errors: 50, rate: 5 });
-  assert.equal(result.finding.delta, 3);
+  assert.deepEqual(result.current, {
+    requests: 1000,
+    errors: 50,
+    errorRatePct: 5,
+  });
+  assert.equal(result.finding.changePp, 3);
   assert.equal(result.services.length, 1);
   const missing = report(input, "ledger");
   assert.equal(missing.end, "2026-10-14");
-  assert.equal(missing.services[0].delta, null);
-  assert.equal(missing.finding, undefined);
+  assert.equal(missing.services[0].changePp, null);
+  assert.equal(missing.finding, null);
 });
 
 test("empty or wholly disputed snapshots have no report", () => {
@@ -65,22 +68,26 @@ test("a custom period compares weighted rates with the preceding period of equal
   ]);
   const range = { from: "2026-10-01", to: "2026-10-02" };
   const fleet = report(rows, "", range);
-  assert.deepEqual(fleet.current, { requests: 800, errors: 24, rate: 3 });
+  assert.deepEqual(fleet.current, {
+    requests: 800,
+    errors: 24,
+    errorRatePct: 3,
+  });
   assert.deepEqual(
     fleet.daily.map((day) => day.date),
     [range.from, range.to],
   );
   assert.equal(fleet.previousStart, "2026-09-29");
   assert.equal(fleet.finding.name, "search");
-  assert.equal(fleet.finding.delta, 4);
+  assert.equal(fleet.finding.changePp, 4);
   const service = report(rows, "search", range);
   assert.deepEqual(
-    pieSlices(service, true).map((day) => day.errors),
+    service.failureShares.map((day) => day.errors),
     [5, 15],
   );
   const singleDay = report(rows, "", { from: "2026-10-03", to: "2026-10-03" });
   assert.equal(singleDay.finding.name, "ledger");
-  assert.equal(singleDay.finding.delta, 19);
+  assert.equal(singleDay.finding.changePp, 19);
 });
 
 test("missing days and zero traffic cannot produce a worsening-service finding", () => {
@@ -91,16 +98,16 @@ test("missing days and zero traffic cannot produce a worsening-service finding",
     { ...sample, date: "2026-10-04", errors: 5 },
   ];
   const gap = report(rows, "", { from: "2026-10-03", to: "2026-10-04" });
-  assert.equal(gap.finding, undefined);
-  assert.equal(gap.services[0].delta, null);
+  assert.equal(gap.finding, null);
+  assert.equal(gap.services[0].changePp, null);
   const zeroTraffic = report(rows, "", {
     from: "2026-10-04",
     to: "2026-10-04",
   });
-  assert.equal(zeroTraffic.finding, undefined);
+  assert.equal(zeroTraffic.finding, null);
   const missing = report(rows, "", { from: "2026-10-02", to: "2026-10-02" });
   assert.equal(missing.services[0].observedDays, 0);
-  assert.equal(missing.daily[0].rate, null);
+  assert.equal(missing.daily[0].errorRatePct, null);
 });
 
 test("invalid, incomplete and out-of-snapshot ranges fall back to the default report", () => {
@@ -146,20 +153,17 @@ test("pie slices reconcile to weekly failures for both fleet and service filters
   ];
   const fleet = report(rows);
   const service = report(rows, "search");
-  assert.deepEqual(pieSlices(fleet, false), [
-    { label: "ledger", errors: 7 },
-    { label: "search", errors: 3 },
+  assert.deepEqual(fleet.failureShares, [
+    { key: "ledger", errors: 7, sharePct: 70 },
+    { key: "search", errors: 3, sharePct: 30 },
   ]);
-  assert.deepEqual(pieSlices(service, true), [
-    { label: "Oct 9", errors: 3 },
-    { label: "Oct 10", errors: 0 },
+  assert.deepEqual(service.failureShares, [
+    { key: "2026-10-09", errors: 3, sharePct: 100 },
+    { key: "2026-10-10", errors: 0, sharePct: 0 },
   ]);
-  for (const [view, filtered] of [
-    [fleet, false],
-    [service, true],
-  ]) {
+  for (const view of [fleet, service]) {
     assert.equal(
-      pieSlices(view, filtered).reduce((n, s) => n + s.errors, 0),
+      view.failureShares.reduce((n, s) => n + s.errors, 0),
       view.current.errors,
     );
   }

@@ -1,10 +1,8 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 const paths = {
-  overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   trend: "M3 19V5 M3 19h18 M6 14l4-4 4 2 6-7",
-  services: "M4 4h16v6H4z M4 14h16v6H4z M7 7h1 M7 17h1",
-  quality: "M12 3l8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6z M8.5 11.5l2.5 2.5 4.5-5",
   api: "M8 7l-5 5 5 5 M16 7l5 5-5 5 M14 4l-4 16",
   requests: "M3 8h16 M15 4l4 4-4 4 M21 16H5 M9 12l-4 4 4 4",
   errors: "M12 3l10 17H2z M12 9v5 M12 17v.1",
@@ -29,26 +27,24 @@ export function Icon({ name }: { name: keyof typeof paths }) {
   );
 }
 
-const sections = [
-  ["overview", "Overview"],
-  ["trend", "Charts"],
-  ["services", "Services"],
-  ["quality", "Data quality"],
-] as const;
-
 export function Workspace({
   children,
   inert,
+  page,
+  service,
 }: {
   children: ReactNode;
   inert: boolean;
+  page: "review" | "records";
+  service: string;
 }) {
+  const query = service ? `?service=${encodeURIComponent(service)}` : "";
   return (
     <div className="workspace" inert={inert}>
-      <a href="#overview" className="skip">
-        Skip to review
+      <a href="#content" className="skip">
+        Skip to content
       </a>
-      <header className="rail">
+      <header className="topbar">
         <div className="brand">
           <span className="mark" aria-hidden="true">
             <i />
@@ -57,21 +53,29 @@ export function Workspace({
           </span>
           Daywatch
         </div>
-        <nav aria-label="Review sections">
-          {sections.map(([id, label]) => (
-            <a href={`#${id}`} key={id}>
-              <Icon name={id} />
-              {label}
-            </a>
-          ))}
+        <nav aria-label="Main">
+          <Link
+            href={`/${query}`}
+            aria-current={page === "review" ? "page" : undefined}
+          >
+            Morning review
+          </Link>
+          <Link
+            href={`/records${query}`}
+            aria-current={page === "records" ? "page" : undefined}
+          >
+            Usage records
+          </Link>
         </nav>
-        <a className="api" href="/api/usage">
+        <a className="api" href={`/api/usage${query}`}>
           <Icon name="api" />
           Usage API <span aria-hidden="true">↗</span>
         </a>
       </header>
       <div className="sheet">
-        <main>{children}</main>
+        <main id="content" tabIndex={-1}>
+          {children}
+        </main>
       </div>
     </div>
   );

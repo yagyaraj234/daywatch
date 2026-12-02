@@ -1,6 +1,6 @@
 import { useState } from "react";
+import type { Review } from "@/lib/dataset";
 import type { DateRange } from "@/lib/usage";
-import type { Review } from "./usage-chart-data";
 
 export function DateFilter({
   view,
