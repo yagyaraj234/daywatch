@@ -241,7 +241,11 @@ main [id] {
   font-size: var(--text-xs);
   font-weight: 500;
 }
-.filter select {
+.filter-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
   padding: 7px var(--s3);
   min-width: 150px;
   background: linear-gradient(var(--surface), var(--bg));
@@ -250,6 +254,34 @@ main [id] {
   box-shadow: var(--button-shadow);
   font-size: var(--text-sm);
   color: var(--fg);
+}
+.filter-menu {
+  z-index: 8;
+  min-width: var(--radix-select-trigger-width);
+  max-height: var(--radix-select-content-available-height);
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: var(--s1);
+  border-radius: var(--radius);
+  box-shadow: 0 5px 18px #17171720;
+}
+.filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: 7px var(--s2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.filter-option[data-state="checked"] {
+  color: var(--accent-ink);
+  font-weight: 550;
+}
+.filter-option[data-highlighted] {
+  outline: none;
+  background: var(--accent-soft);
 }
 .metrics,
 .analysis {
