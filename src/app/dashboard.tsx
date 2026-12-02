@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { report, type Usage } from "@/lib/usage";
 
 import { ServiceFilter } from "./service-filter";
@@ -39,6 +39,7 @@ export function Dashboard({
 }) {
   const service = useSearchParams().get("service")?.trim().toLowerCase() ?? "";
   const selector = useRef<HTMLButtonElement>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   function chooseService(next: string) {
     const url = new URL(window.location.href);
@@ -70,7 +71,7 @@ export function Dashboard({
   const { finding, current } = view;
   const digits = finding ? comparisonDigits(finding.before, finding.rate) : 2;
   return (
-    <Workspace>
+    <Workspace inert={pickerOpen}>
       <div className="hero" id="overview" tabIndex={-1}>
         <div>
           <h1>Morning review</h1>
@@ -83,6 +84,8 @@ export function Dashboard({
           service={service}
           names={names}
           triggerRef={selector}
+          open={pickerOpen}
+          onOpenChange={setPickerOpen}
           onChange={chooseService}
         />
       </div>
