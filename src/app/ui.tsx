@@ -36,9 +36,15 @@ const sections = [
   ["quality", "Data quality"],
 ] as const;
 
-export function Workspace({ children }: { children: ReactNode }) {
+export function Workspace({
+  children,
+  inert,
+}: {
+  children: ReactNode;
+  inert: boolean;
+}) {
   return (
-    <div className="workspace">
+    <div className="workspace" inert={inert}>
       <a href="#overview" className="skip">
         Skip to review
       </a>

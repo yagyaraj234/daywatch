@@ -8,16 +8,22 @@ export function ServiceFilter({
   names,
   onChange,
   triggerRef,
+  open,
+  onOpenChange,
 }: {
   service: string;
   names: string[];
   onChange: (service: string) => void;
   triggerRef: Ref<HTMLButtonElement>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   return (
     <div className="filter">
       <label htmlFor="service-filter">Service</label>
       <Select.Root
+        open={open}
+        onOpenChange={onOpenChange}
         value={service || all}
         onValueChange={(value) => onChange(value === all ? "" : value)}
       >
