@@ -4,7 +4,7 @@ Daywatch is a ten-minute morning review. The first screen shows the reporting pe
 
 ## Reference
 
-The desktop rail, inset workspace, compact page title, neutral surfaces, and blue primary controls follow the public [Worklist onboarding shell](https://worklist.in/onboarding). On small screens, section links move to a bottom navigation bar. Daywatch uses its own mark, components, icons, and operations content.
+The inset workspace, compact page title, neutral surfaces, and blue primary controls follow the public [Worklist onboarding shell](https://worklist.in/onboarding). The compact header links the two pages. Daywatch uses its own mark, components, icons, and operations content.
 
 ## Tokens
 
@@ -22,7 +22,8 @@ The source of truth is [globals.css](src/app/globals.css). Use its CSS custom pr
 
 ## Components and behavior
 
-- **Workspace** holds the brand, section navigation, API link, and content. The 232px desktop rail switches to a sticky header and fixed bottom navigation below 1024px. The review pane owns vertical scrolling and reserves scrollbar space. Section anchors preserve the active service query. The skip link leads directly to the review.
+- **Workspace** holds the brand, page navigation, API link and content. Morning review and Usage records keep the selected service when moving between pages. The active link uses `aria-current="page"`. On phones the links occupy a second header row. The content pane owns vertical scrolling. A skip link focuses the main content.
+- **Usage records** pairs a labeled search field with a submit button. The table scrolls inside its card and shows up to 25 records per page. The result count and page controls stay below the table.
 - **Metric** pairs an outline icon and label with a tabular value and a short explanation. Three columns become stacked rows on phones.
 - **Charts** offers line and bar views of daily error rates, with recent readings in blue. Missing rates create gaps. Partial days have a coverage note and an amber mark when a rate is available. The pie shows the latest week’s failures by service across the fleet, or by observed day within a selected service. **View data** swaps the plot for a keyboard-scrollable table in the same frame.
 - **Service filter** uses a Radix Select styled with the dashboard tokens. Its portaled menu supports keyboard navigation, typeahead, and Escape.

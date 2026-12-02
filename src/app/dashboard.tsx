@@ -62,7 +62,7 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
     ? comparisonDigits(finding.previousErrorRatePct, finding.errorRatePct)
     : 2;
   return (
-    <Workspace inert={pickerOpen}>
+    <Workspace inert={pickerOpen} page="review" service={requested}>
       <div className="hero" id="overview" tabIndex={-1}>
         <div>
           <h1>Morning review</h1>
