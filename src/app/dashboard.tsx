@@ -57,8 +57,10 @@ export function Dashboard({
       : undefined;
   const selector = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
   function chooseService(next: string) {
+    setSearch("");
     updateFilters({ service: next });
     selector.current?.focus();
   }
@@ -82,6 +84,8 @@ export function Dashboard({
       </main>
     );
   const { finding, current, hasReadings } = view;
+  const query = search.trim().toLowerCase();
+  const matchingServices = view.services.filter((s) => s.name.includes(query));
   const digits = finding ? comparisonDigits(finding.before, finding.rate) : 2;
   return (
     <Workspace inert={pickerOpen}>
@@ -188,15 +192,25 @@ export function Dashboard({
       <section className="panel breakdown" id="services">
         <div className="panel-heading">
           <h2>Service breakdown</h2>
-          <span className="count">
-            {view.services.length}{" "}
-            {view.services.length === 1 ? "service" : "services"}
-          </span>
+          <output className="count" htmlFor="service-search">
+            {matchingServices.length}{" "}
+            {matchingServices.length === 1 ? "service" : "services"}
+          </output>
         </div>
-        <p className="muted">
-          Ranked by change in error rate since {dateLabel(view.previousStart)} –{" "}
-          {dateLabel(view.previousEnd)}.
-        </p>
+        <div className="breakdown-tools">
+          <p className="muted">
+            Rate change compared with {dateLabel(view.previousStart)} –{" "}
+            {dateLabel(view.previousEnd)}.
+          </p>
+          <input
+            type="search"
+            id="service-search"
+            aria-label="Search services"
+            placeholder="Search services"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
         <div className="table-wrap">
           <table>
             <thead>
@@ -209,7 +223,12 @@ export function Dashboard({
               </tr>
             </thead>
             <tbody>
-              {view.services.map((s) => (
+              {matchingServices.length === 0 && (
+                <tr>
+                  <td colSpan={5}>No services match your search.</td>
+                </tr>
+              )}
+              {matchingServices.map((s) => (
                 <tr key={s.name}>
                   <th scope="row">
                     <button

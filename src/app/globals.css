@@ -309,6 +309,7 @@ main [id] {
   font-weight: 500;
   color: var(--muted);
 }
+.breakdown-tools input,
 .date-filter input,
 .date-filter button {
   min-width: 0;
@@ -564,6 +565,14 @@ summary:hover,
 .breakdown {
   padding-bottom: var(--s1);
 }
+.breakdown-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
 .count {
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -712,6 +721,9 @@ tbody tr:last-child > * {
     gap: var(--s2);
   }
   .date-filter input {
+    width: 100%;
+  }
+  .breakdown-tools input {
     width: 100%;
   }
   .metrics {

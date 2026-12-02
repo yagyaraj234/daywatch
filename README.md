@@ -22,6 +22,8 @@ The supplied snapshot covers October 1–30, 2026. The three headline numbers co
 
 Choose **From** and **To**, then **Apply dates** to use an inclusive date range for the metrics, charts, finding, and service breakdown. The finding compares each service with the immediately preceding period of equal length. A service needs an observation on every day and nonzero total traffic in both periods. **Latest week** restores the default report. Applied dates and the selected service can be shared in the URL.
 
+Type part of a service name in **Search services** to narrow the breakdown table. Select a matching row’s service name to open its metrics, charts, and finding for the same dates.
+
 In the default report, search leads with 42,156 errors in 1,564,182 requests, up from 0.84% on October 17–23 to 2.70% on October 24–30 (+1.85 percentage points, calculated before rounding). An increase flags a place to investigate. The data provides no direct evidence of its cause.
 
 ## Data handling
