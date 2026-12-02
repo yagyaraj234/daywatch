@@ -1,6 +1,6 @@
 import "server-only";
 import input from "../../data/service-usage.json";
-import { normalize, report } from "./usage";
+import { type DateRange, normalize, report } from "./usage";
 
 const dataset = normalize(input);
 export const serviceNames = [
@@ -11,11 +11,11 @@ const datasetQuality = {
   conflicts: dataset.conflicts,
 };
 
-export function getReview(service: string) {
+export function getReview(service: string, range?: DateRange) {
   return {
     service,
     serviceNames,
-    review: report(dataset.rows, service),
+    review: report(dataset.rows, service, range),
     datasetQuality: {
       duplicates: dataset.duplicates,
       conflicts: dataset.conflicts.length,
@@ -24,6 +24,7 @@ export function getReview(service: string) {
 }
 
 export type ReviewResponse = ReturnType<typeof getReview>;
+export type Review = NonNullable<ReviewResponse["review"]>;
 
 const newestFirst = dataset.rows.toSorted(
   (a, b) =>

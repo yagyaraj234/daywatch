@@ -63,8 +63,14 @@ export function updateQuery(changes: Record<string, string>) {
     window.history.pushState(null, "", url);
 }
 
-export function reviewUrl(service: string) {
-  return service
-    ? `/api/review?service=${encodeURIComponent(service)}`
-    : "/api/review";
+export function reviewUrl(
+  service: string,
+  from: string | null,
+  to: string | null,
+) {
+  const params = new URLSearchParams();
+  if (service) params.set("service", service);
+  if (from !== null) params.set("from", from);
+  if (to !== null) params.set("to", to);
+  return params.size ? `/api/review?${params}` : "/api/review";
 }

@@ -32,6 +32,37 @@ test("review returns weighted totals, coverage and weekly shares", async ({
   ).toBeNull();
 });
 
+test("review applies the same dates to the finding, totals and failure shares", async ({
+  request,
+}) => {
+  const day = "2026-10-15";
+  const response = await request.get("/api/review", {
+    params: { service: "ledger", from: day, to: day },
+  });
+  expect(response.ok()).toBe(true);
+  const { review } = await response.json();
+  expect(review).toMatchObject({
+    custom: true,
+    start: day,
+    end: day,
+    previousStart: "2026-10-14",
+    previousEnd: "2026-10-14",
+    finding: { name: "ledger" },
+  });
+  expect(review.daily).toHaveLength(1);
+  expect(review.failureShares).toEqual([
+    { key: day, errors: review.current.errors, sharePct: 100 },
+  ]);
+  const incomplete = await request.get("/api/review", {
+    params: { from: day },
+  });
+  expect((await incomplete.json()).review).toMatchObject({
+    custom: false,
+    start: "2026-10-24",
+    end: "2026-10-30",
+  });
+});
+
 test("usage search filters the complete snapshot before deterministic pagination", async ({
   request,
 }) => {

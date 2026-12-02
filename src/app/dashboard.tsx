@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import type { ReviewResponse } from "@/lib/dataset";
+import { DateFilter } from "./date-filter";
 import { ServiceFilter } from "./service-filter";
 import { Icon, Metric, Workspace } from "./ui";
 import { UsageChart } from "./usage-chart";
@@ -28,12 +29,12 @@ function points(n: number) {
   return `${n > 0 ? "+" : ""}${n.toFixed(2)} pp`;
 }
 export function Dashboard({ initial }: { initial: ReviewResponse }) {
-  const requested =
-    useSearchParams().get("service")?.trim().toLowerCase() ?? "";
-  const request = useApi(reviewUrl(requested), {
-    url: reviewUrl(initial.service),
-    data: initial,
-  });
+  const params = useSearchParams();
+  const requested = params.get("service")?.trim().toLowerCase() ?? "";
+  const from = params.get("from");
+  const to = params.get("to");
+  const url = reviewUrl(requested, from, to);
+  const request = useApi(url, { url, data: initial });
   const {
     service,
     serviceNames: names,
@@ -42,8 +43,10 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
   } = request.data ?? initial;
   const selector = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
   function chooseService(next: string) {
+    setSearch("");
     updateQuery({ service: next });
     selector.current?.focus();
   }
@@ -57,7 +60,9 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
         </p>
       </main>
     );
-  const { finding, current } = view;
+  const { finding, current, hasReadings } = view;
+  const query = search.trim().toLowerCase();
+  const matchingServices = view.services.filter((s) => s.name.includes(query));
   const digits = finding
     ? comparisonDigits(finding.previousErrorRatePct, finding.errorRatePct)
     : 2;
@@ -68,9 +73,29 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
           <h1>Morning review</h1>
           <p className="subtitle">
             {dateLabel(view.start)} – {dateLabel(view.end)},{" "}
-            {view.end.slice(0, 4)} <span>·</span> Latest reporting week
+            {view.end.slice(0, 4)} <span>·</span>{" "}
+            {view.custom
+              ? "Selected reporting period"
+              : "Latest reporting week"}
           </p>
         </div>
+      </div>
+      {(from !== null || to !== null) &&
+        !request.pending &&
+        !request.error &&
+        !view.custom && (
+          <p role="alert" className="coverage">
+            Invalid date range. Showing the latest reporting week. Choose dates
+            between {dateLabel(view.first)} and {dateLabel(view.last)}.
+          </p>
+        )}
+      <div className="review-filters">
+        <DateFilter
+          view={view}
+          onChange={(next) =>
+            updateQuery({ from: next?.from ?? "", to: next?.to ?? "" })
+          }
+        />
         <ServiceFilter
           service={requested}
           names={names}
@@ -83,13 +108,15 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
       {request.pending && (
         <output className="request-status">
           Loading review for {requested || "all services"}. Showing{" "}
-          {service || "all services"}…
+          {service || "all services"} for {dateLabel(view.start)} –{" "}
+          {dateLabel(view.end)}…
         </output>
       )}
       {request.error && (
         <p className="request-status" role="alert">
           Couldn’t load the review for {requested || "all services"}. Showing{" "}
-          {service || "all services"}.{" "}
+          {service || "all services"} for {dateLabel(view.start)} –{" "}
+          {dateLabel(view.end)}.{" "}
           <button type="button" onClick={request.retry}>
             Retry
           </button>
@@ -98,13 +125,13 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
       <div className="metrics">
         <Metric
           label="Total requests"
-          value={number.format(current.requests)}
-          detail="Requests in the latest week"
+          value={hasReadings ? number.format(current.requests) : "—"}
+          detail="Requests in the reporting period"
           icon="requests"
         />
         <Metric
           label="Failed requests"
-          value={number.format(current.errors)}
+          value={hasReadings ? number.format(current.errors) : "—"}
           detail="Reported request errors"
           icon="errors"
         />
@@ -125,15 +152,14 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
             <>
               <h2>{finding.name}</h2>
               <p className="finding-lead">
-                {service
-                  ? "Error rate rose this week"
-                  : "Largest rise in error rate"}
+                {service ? "Error rate rose" : "Largest rise in error rate"}
               </p>
               <strong>{points(finding.changePp)}</strong>
               <p>
                 Up from <b>{pct(finding.previousErrorRatePct, digits)}</b> to{" "}
-                <b>{pct(finding.errorRatePct, digits)}</b> over the last two
-                reporting weeks.
+                <b>{pct(finding.errorRatePct, digits)}</b>. Previous period ran
+                from {dateLabel(view.previousStart)} to{" "}
+                {dateLabel(view.previousEnd)}.
               </p>
               {!service && (
                 <button
@@ -147,12 +173,16 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
           ) : (
             <>
               <h2>
-                {!view.hasComparison ? "Comparison unavailable" : "No increase"}
+                {!hasReadings
+                  ? "No readings in this period"
+                  : !view.hasComparison
+                    ? "Comparison unavailable"
+                    : "No increase"}
               </h2>
               <p>
                 {!view.hasComparison
-                  ? "A comparison needs seven reporting days in each week."
-                  : "The error rate held steady or fell compared with the previous week."}
+                  ? "A comparison needs readings on every day and some traffic in both periods."
+                  : "Comparable error rates held steady or fell from the previous period."}
               </p>
             </>
           )}
@@ -161,12 +191,25 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
       <section className="panel breakdown" id="services">
         <div className="panel-heading">
           <h2>Service breakdown</h2>
-          <span className="count">
-            {view.services.length}{" "}
-            {view.services.length === 1 ? "service" : "services"}
-          </span>
+          <output className="count" htmlFor="service-search">
+            {matchingServices.length}{" "}
+            {matchingServices.length === 1 ? "service" : "services"}
+          </output>
         </div>
-        <p className="muted">Latest week, ranked by change in error rate.</p>
+        <div className="breakdown-tools">
+          <p className="muted">
+            Rate change compared with {dateLabel(view.previousStart)} –{" "}
+            {dateLabel(view.previousEnd)}.
+          </p>
+          <input
+            type="search"
+            id="service-search"
+            aria-label="Search services"
+            placeholder="Search services"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
         <div className="table-wrap">
           <table>
             <thead>
@@ -175,11 +218,16 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
                 <th>Requests</th>
                 <th>Errors</th>
                 <th>Error rate</th>
-                <th>Weekly change</th>
+                <th>Rate change</th>
               </tr>
             </thead>
             <tbody>
-              {view.services.map((s) => (
+              {matchingServices.length === 0 && (
+                <tr>
+                  <td colSpan={5}>No services match your search.</td>
+                </tr>
+              )}
+              {matchingServices.map((s) => (
                 <tr key={s.name}>
                   <th scope="row">
                     <button
@@ -190,8 +238,8 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
                       {s.name}
                     </button>
                   </th>
-                  <td>{number.format(s.requests)}</td>
-                  <td>{number.format(s.errors)}</td>
+                  <td>{s.observedDays ? number.format(s.requests) : "—"}</td>
+                  <td>{s.observedDays ? number.format(s.errors) : "—"}</td>
                   <td>{pct(s.errorRatePct)}</td>
                   <td>
                     <span
@@ -218,13 +266,13 @@ export function Dashboard({ initial }: { initial: ReviewResponse }) {
           {duplicates} exact duplicate omitted. Two different records share the
           payments-api key on Oct 19 after case normalization. Both are excluded
           ({conflicts} disputed records). Web-gateway also has no Oct 19
-          reading. Totals use available observations. Weekly changes require
-          seven observed days in both weeks.
+          reading. Totals use available observations. Rate changes require
+          readings on every day in both periods.
         </p>
         <p>
           Two missing latency readings and one negative cost are preserved in
-          the API. Neither field enters the reliability metrics. Weekly change
-          is measured in percentage points (pp).
+          the API. Neither field enters the reliability metrics. Rate change is
+          measured in percentage points (pp).
         </p>
       </details>
     </Workspace>

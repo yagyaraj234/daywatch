@@ -55,14 +55,35 @@ export function totals(rows: Usage[]) {
   };
 }
 
-export function report(rows: Usage[], service = "") {
+export type DateRange = { from: string; to: string };
+
+function isSnapshotDate(value: string, first: string, last: string) {
+  if (value < first || value > last || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return (
+    Number.isFinite(date.getTime()) && date.toISOString().startsWith(value)
+  );
+}
+
+export function report(rows: Usage[], service = "", range?: DateRange) {
   const dates = [...new Set(rows.map((row) => row.date))].sort();
   if (!dates.length) return null;
-  const end = dates[dates.length - 1];
-  const start = offset(end, -6);
-  const previousStart = offset(end, -13);
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  const custom =
+    !!range &&
+    range.from <= range.to &&
+    isSnapshotDate(range.from, first, last) &&
+    isSnapshotDate(range.to, first, last);
+  const end = custom ? range.to : last;
+  const start = custom ? range.from : offset(end, -6);
+  const days = (Date.parse(end) - Date.parse(start)) / 86_400_000 + 1;
+  const previousStart = offset(start, -days);
   const selected = rows.filter((row) => !service || row.service === service);
-  const current = selected.filter((row) => row.date >= start);
+  const current = selected.filter(
+    (row) => row.date >= start && row.date <= end,
+  );
   const previous = selected.filter(
     (row) => row.date >= previousStart && row.date < start,
   );
@@ -73,9 +94,10 @@ export function report(rows: Usage[], service = "") {
       const prior = previous.filter((row) => row.service === name);
       const now = totals(latest);
       const before = totals(prior);
+      const observedDays = new Set(latest.map((row) => row.date)).size;
       const comparable =
-        new Set(latest.map((row) => row.date)).size === 7 &&
-        new Set(prior.map((row) => row.date)).size === 7;
+        observedDays === days &&
+        new Set(prior.map((row) => row.date)).size === days;
       const changePp =
         comparable && now.errorRatePct !== null && before.errorRatePct !== null
           ? now.errorRatePct - before.errorRatePct
@@ -83,13 +105,14 @@ export function report(rows: Usage[], service = "") {
       return {
         name,
         ...now,
+        observedDays,
         previousErrorRatePct: before.errorRatePct,
         changePp,
       };
     })
     .sort((a, b) => (b.changePp ?? -Infinity) - (a.changePp ?? -Infinity));
   const daily = [];
-  for (let date = dates[0]; date <= end; date = offset(date, 1)) {
+  for (let date = custom ? start : first; date <= end; date = offset(date, 1)) {
     const readings = selected.filter((row) => row.date === date);
     const reportingServices = new Set(readings.map((row) => row.service)).size;
     daily.push({
@@ -99,7 +122,7 @@ export function report(rows: Usage[], service = "") {
       partial: reportingServices < services.length,
     });
   }
-  const week = totals(current);
+  const periodTotals = totals(current);
   const failures = service
     ? daily
         .filter((day) => day.date >= start && day.reportingServices > 0)
@@ -109,14 +132,20 @@ export function report(rows: Usage[], service = "") {
         .sort((a, b) => b.errors - a.errors);
 
   return {
-    start,
-    end,
+    first,
+    last,
+    custom,
     previousStart,
     previousEnd: offset(start, -1),
-    current: week,
+    start,
+    end,
+    hasReadings: current.length > 0,
+    current: periodTotals,
     failureShares: failures.map((slice) => ({
       ...slice,
-      sharePct: week.errors ? (100 * slice.errors) / week.errors : null,
+      sharePct: periodTotals.errors
+        ? (100 * slice.errors) / periodTotals.errors
+        : null,
     })),
     services,
     daily,

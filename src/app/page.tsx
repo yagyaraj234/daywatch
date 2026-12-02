@@ -18,9 +18,10 @@ export default function Home(props: PageProps<"/">) {
 }
 
 async function MorningReview({ searchParams }: PageProps<"/">) {
-  const value = (await searchParams).service;
-  const service =
-    (Array.isArray(value) ? value[0] : value)?.trim().toLowerCase() ?? "";
+  const params = await searchParams;
+  const first = (value: string | string[] | undefined) =>
+    (Array.isArray(value) ? value[0] : value) ?? "";
+  const service = first(params.service).trim().toLowerCase();
   if (service && !serviceNames.includes(service)) {
     return (
       <main className="state">
@@ -29,5 +30,12 @@ async function MorningReview({ searchParams }: PageProps<"/">) {
       </main>
     );
   }
-  return <Dashboard initial={getReview(service)} />;
+  return (
+    <Dashboard
+      initial={getReview(service, {
+        from: first(params.from),
+        to: first(params.to),
+      })}
+    />
+  );
 }

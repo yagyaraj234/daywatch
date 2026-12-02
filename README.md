@@ -14,13 +14,17 @@ This installs locked dependencies and starts Next.js. Open [localhost:3000](http
 
 ## What the numbers mean
 
-The supplied snapshot covers October 1–30, 2026. The three headline numbers cover October 24–30, the latest seven calendar days in the file. Line and bar charts show the daily error rate across all 30 days. The pie shows each service’s share of the latest week’s errors. Filtering to one service shows the share by day. Select **View data** for exact figures. Selecting a service updates the metrics, chart, finding, and table together. The selection stays in the URL for refresh, sharing, and browser history.
+The supplied snapshot covers October 1–30, 2026. By default, the three headline numbers cover October 24–30, the latest seven calendar days in the file. Line and bar charts show the daily error rate across all 30 days. The pie shows each service’s share of the latest week’s errors. Filtering to one service shows the share by day. Select **View data** for exact figures. Selecting a service updates the metrics, chart, finding, and table together. The selection stays in the URL for refresh, sharing, and browser history.
 
 - **Total requests** measures traffic exposed to service failures.
 - **Failed requests** counts reported errors, giving the absolute impact.
 - **Error rate** divides total errors by total requests. A quiet day and a high-traffic day contribute in proportion to their traffic.
 
-The finding ranks increases in error rate against October 17–23, in percentage points. A service needs seven observed days in each week and nonzero traffic in both weeks. Search leads with 42,156 errors in 1,564,182 requests, up from 0.84% to 2.70% (+1.85 percentage points, calculated before rounding). An increase flags a place to investigate. The data provides no direct evidence of its cause.
+Choose **From** and **To**, then **Apply dates** to use an inclusive date range for the metrics, charts, finding, and service breakdown. The finding compares each service with the immediately preceding period of equal length. A service needs an observation on every day and nonzero total traffic in both periods. **Latest week** restores the default report. Applied dates and the selected service can be shared in the URL.
+
+Type part of a service name in **Search services** to narrow the breakdown table. Select a matching row’s service name to open its metrics, charts, and finding for the same dates.
+
+In the default report, search leads with 42,156 errors in 1,564,182 requests, up from 0.84% on October 17–23 to 2.70% on October 24–30 (+1.85 percentage points, calculated before rounding). An increase flags a place to investigate. The data provides no direct evidence of its cause.
 
 ## Data handling
 
@@ -37,12 +41,13 @@ The [design system](DESIGN.md) documents the workspace layout, global CSS tokens
 
 ## API
 
-The server normalizes the supplied JSON once. The morning review uses the same report function as the public review endpoint for its first render. Changing services fetches a new report. The browser formats values and switches charts locally.
+The server normalizes the supplied JSON once. The morning review uses the same report function as the public review endpoint for its first render. Changing the service or date range fetches a new report. The browser formats values and switches charts locally.
 
 | Request | Response |
 | --- | --- |
-| `GET /api/review` | Fleet totals, reporting and comparison dates, ranked services, finding, daily coverage and weekly failure shares. Rates and shares are percentages. `changePp` is a percentage-point difference. Missing comparisons are `null`. |
+| `GET /api/review` | Fleet totals, reporting and comparison dates, ranked services, finding, daily coverage and failure shares for the reporting period. Rates and shares are percentages. `changePp` is a percentage-point difference. Missing comparisons are `null`. |
 | `GET /api/review?service=search` | The same report for one service. The calendar stays anchored to the fleet's last reading. |
+| `GET /api/review?from=2026-10-15&to=2026-10-15` | Compares October 15 with October 14. Both dates are inclusive and can be combined with `service`. Incomplete, invalid or out-of-snapshot ranges return the latest week with `review.custom` set to `false`. |
 | `GET /api/usage?service=search&q=southeast&page=2&pageSize=10` | Clean readings matching both filters. The response includes `rows`, `pagination` (page, pageSize, total and totalPages), and dataset-wide quality details. |
 | `GET /api/usage` | The full cleaned export in source order. Existing callers can still filter this export with `service`. |
 
@@ -60,7 +65,7 @@ bun run build
 
 For the HTTP and browser tests, install the test browser once with `bun x playwright install --only-shell chromium`, then run `bun run test:e2e`. The suite starts its own production server.
 
-The data tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering, incomplete weeks, empty snapshots, daily coverage, and error shares. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
+The data tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering, inclusive date ranges, invalid dates, incomplete periods, zero traffic, finding rankings, daily coverage, and error shares. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
 
 ## One change with more time
 
