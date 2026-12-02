@@ -122,6 +122,7 @@ export function report(rows: Usage[], service = "", range?: DateRange) {
     previousEnd: offset(start, -1),
     start,
     end,
+    hasReadings: current.length > 0,
     current: totals(current),
     services,
     daily,

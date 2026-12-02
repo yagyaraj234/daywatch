@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { report, type Usage } from "@/lib/usage";
 
+import { DateFilter } from "./date-filter";
 import { ServiceFilter } from "./service-filter";
 import { Icon, Metric, Workspace } from "./ui";
 
@@ -28,6 +29,17 @@ function points(n: number) {
     return n > 0 ? "↑ <0.01 pp" : "↓ <0.01 pp";
   return `${n > 0 ? "+" : ""}${n.toFixed(2)} pp`;
 }
+
+function updateFilters(filters: Record<string, string>) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href !== window.location.href)
+    window.history.pushState(null, "", url);
+}
+
 export function Dashboard({
   rows,
   duplicates,
@@ -37,20 +49,21 @@ export function Dashboard({
   duplicates: number;
   conflicts: number;
 }) {
-  const service = useSearchParams().get("service")?.trim().toLowerCase() ?? "";
+  const params = useSearchParams();
+  const service = params.get("service")?.trim().toLowerCase() ?? "";
+  const range =
+    params.has("from") || params.has("to")
+      ? { from: params.get("from") ?? "", to: params.get("to") ?? "" }
+      : undefined;
   const selector = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   function chooseService(next: string) {
-    const url = new URL(window.location.href);
-    if (next) url.searchParams.set("service", next);
-    else url.searchParams.delete("service");
-    if (url.href !== window.location.href)
-      window.history.pushState(null, "", url);
+    updateFilters({ service: next });
     selector.current?.focus();
   }
   const names = [...new Set(rows.map((r) => r.service))].sort();
-  const view = report(rows, service);
+  const view = report(rows, service, range);
   if (!view)
     return (
       <main className="state">
@@ -68,7 +81,7 @@ export function Dashboard({
         <a href="/">View all services</a>
       </main>
     );
-  const { finding, current } = view;
+  const { finding, current, hasReadings } = view;
   const digits = finding ? comparisonDigits(finding.before, finding.rate) : 2;
   return (
     <Workspace inert={pickerOpen}>
@@ -77,9 +90,26 @@ export function Dashboard({
           <h1>Morning review</h1>
           <p className="subtitle">
             {dateLabel(view.start)} – {dateLabel(view.end)},{" "}
-            {view.end.slice(0, 4)} <span>·</span> Latest reporting week
+            {view.end.slice(0, 4)} <span>·</span>{" "}
+            {view.custom
+              ? "Selected reporting period"
+              : "Latest reporting week"}
           </p>
         </div>
+      </div>
+      {range && !view.custom && (
+        <p role="alert" className="coverage">
+          Invalid date range. Showing the latest reporting week. Choose dates
+          between {dateLabel(view.first)} and {dateLabel(view.last)}.
+        </p>
+      )}
+      <div className="review-filters">
+        <DateFilter
+          view={view}
+          onChange={(next) =>
+            updateFilters({ from: next?.from ?? "", to: next?.to ?? "" })
+          }
+        />
         <ServiceFilter
           service={service}
           names={names}
@@ -92,13 +122,13 @@ export function Dashboard({
       <div className="metrics">
         <Metric
           label="Total requests"
-          value={number.format(current.requests)}
-          detail="Requests in the latest week"
+          value={hasReadings ? number.format(current.requests) : "—"}
+          detail="Requests in the reporting period"
           icon="requests"
         />
         <Metric
           label="Failed requests"
-          value={number.format(current.errors)}
+          value={hasReadings ? number.format(current.errors) : "—"}
           detail="Reported request errors"
           icon="errors"
         />
@@ -119,15 +149,14 @@ export function Dashboard({
             <>
               <h2>{finding.name}</h2>
               <p className="finding-lead">
-                {service
-                  ? "Error rate rose this week"
-                  : "Largest rise in error rate"}
+                {service ? "Error rate rose" : "Largest rise in error rate"}
               </p>
               <strong>{points(finding.delta)}</strong>
               <p>
                 Up from <b>{pct(finding.before, digits)}</b> to{" "}
-                <b>{pct(finding.rate, digits)}</b> over the last two reporting
-                weeks.
+                <b>{pct(finding.rate, digits)}</b>. Previous period ran from{" "}
+                {dateLabel(view.previousStart)} to {dateLabel(view.previousEnd)}
+                .
               </p>
               {!service && (
                 <button
@@ -141,14 +170,16 @@ export function Dashboard({
           ) : (
             <>
               <h2>
-                {view.services.every((s) => s.delta === null)
-                  ? "Comparison unavailable"
-                  : "No increase"}
+                {!hasReadings
+                  ? "No readings in this period"
+                  : view.services.every((s) => s.delta === null)
+                    ? "Comparison unavailable"
+                    : "No increase"}
               </h2>
               <p>
                 {view.services.every((s) => s.delta === null)
-                  ? "A comparison needs seven reporting days in each week."
-                  : "The error rate held steady or fell compared with the previous week."}
+                  ? "A comparison needs readings on every day and some traffic in both periods."
+                  : "Comparable error rates held steady or fell from the previous period."}
               </p>
             </>
           )}
@@ -162,7 +193,10 @@ export function Dashboard({
             {view.services.length === 1 ? "service" : "services"}
           </span>
         </div>
-        <p className="muted">Latest week, ranked by change in error rate.</p>
+        <p className="muted">
+          Ranked by change in error rate since {dateLabel(view.previousStart)} –{" "}
+          {dateLabel(view.previousEnd)}.
+        </p>
         <div className="table-wrap">
           <table>
             <thead>
@@ -171,7 +205,7 @@ export function Dashboard({
                 <th>Requests</th>
                 <th>Errors</th>
                 <th>Error rate</th>
-                <th>Weekly change</th>
+                <th>Rate change</th>
               </tr>
             </thead>
             <tbody>
@@ -186,8 +220,8 @@ export function Dashboard({
                       {s.name}
                     </button>
                   </th>
-                  <td>{number.format(s.requests)}</td>
-                  <td>{number.format(s.errors)}</td>
+                  <td>{s.observedDays ? number.format(s.requests) : "—"}</td>
+                  <td>{s.observedDays ? number.format(s.errors) : "—"}</td>
                   <td>{pct(s.rate)}</td>
                   <td>
                     <span
@@ -214,13 +248,13 @@ export function Dashboard({
           {duplicates} exact duplicate omitted. Two different records share the
           payments-api key on Oct 19 after case normalization. Both are excluded
           ({conflicts} disputed records). Web-gateway also has no Oct 19
-          reading. Totals use available observations. Weekly changes require
-          seven observed days in both weeks.
+          reading. Totals use available observations. Rate changes require
+          readings on every day in both periods.
         </p>
         <p>
           Two missing latency readings and one negative cost are preserved in
-          the API. Neither field enters the reliability metrics. Weekly change
-          is measured in percentage points (pp).
+          the API. Neither field enters the reliability metrics. Rate change is
+          measured in percentage points (pp).
         </p>
       </details>
     </Workspace>

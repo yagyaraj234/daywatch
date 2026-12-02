@@ -165,8 +165,8 @@ export function UsageChart({
   );
   const title = pie
     ? filtered
-      ? "Weekly errors by day"
-      : "Weekly errors by service"
+      ? "Errors by day"
+      : "Errors by service"
     : "Daily error rate";
   const share = (n: number) =>
     view.current.errors
@@ -262,7 +262,11 @@ export function UsageChart({
             </table>
           </section>
         ) : pie && !view.current.errors ? (
-          <p className="muted">No recorded failures in the reporting week.</p>
+          <p className="muted">
+            {view.hasReadings
+              ? "No recorded failures in the reporting period."
+              : "No readings in the reporting period."}
+          </p>
         ) : (
           <div className={pie ? "pie-layout" : "time-layout"}>
             <div className="canvas-frame">
@@ -292,10 +296,15 @@ export function UsageChart({
       <div className="chart-footer">
         <span className="muted">
           {pie ? (
-            `${count.format(view.current.errors)} failures`
+            view.hasReadings ? (
+              `${count.format(view.current.errors)} failures`
+            ) : (
+              "No readings"
+            )
           ) : (
             <>
-              <i className="recent-key" /> Latest 7 days
+              <i className="recent-key" />{" "}
+              {view.custom ? "Selected dates" : "Latest 7 days"}
             </>
           )}
         </span>
