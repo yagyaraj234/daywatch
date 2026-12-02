@@ -44,3 +44,9 @@ test("filter uses the dataset clock, weights rates by requests and suppresses in
   assert.equal(missing.services[0].delta, null);
   assert.equal(missing.finding, undefined);
 });
+
+test("empty or wholly disputed snapshots have no report", () => {
+  assert.equal(report([]), null);
+  const disputed = normalize([sample, { ...sample, errors: 2 }]);
+  assert.equal(report(disputed.rows), null);
+});

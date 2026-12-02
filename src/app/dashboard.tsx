@@ -33,7 +33,7 @@ function Brand() {
 function Trend({
   daily,
   start,
-}: Pick<ReturnType<typeof report>, "daily" | "start">) {
+}: Pick<NonNullable<ReturnType<typeof report>>, "daily" | "start">) {
   const ceiling = Math.max(
     1,
     Math.ceil(Math.max(...daily.map((d) => d.rate ?? 0)) * 2) / 2,
@@ -118,6 +118,16 @@ export function Dashboard({
   const [service, setService] = useState("");
   const names = [...new Set(rows.map((r) => r.service))].sort();
   const view = report(rows, service);
+  if (!view)
+    return (
+      <main>
+        <h1>Morning review</h1>
+        <p>
+          No usable readings in this snapshot. Check the{" "}
+          <a href="/api/usage">usage API</a> for data quality details.
+        </p>
+      </main>
+    );
   const { finding, current } = view;
   return (
     <>

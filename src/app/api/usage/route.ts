@@ -8,7 +8,7 @@ export function GET(request: Request) {
   const rows = dataset.rows.filter(
     (row) => !service || row.service === service,
   );
-  if (!rows.length)
+  if (service && !rows.length)
     return Response.json({ error: "Unknown service" }, { status: 404 });
   return Response.json({
     rows,

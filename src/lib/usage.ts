@@ -57,6 +57,7 @@ export function totals(rows: Usage[]) {
 
 export function report(rows: Usage[], service = "") {
   const dates = [...new Set(rows.map((row) => row.date))].sort();
+  if (!dates.length) return null;
   const end = dates[dates.length - 1];
   const start = offset(end, -6);
   const previousStart = offset(end, -13);
