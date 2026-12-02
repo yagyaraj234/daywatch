@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { pieSlices } from "../src/app/usage-chart-data.ts";
 import { normalize, report } from "../src/lib/usage.ts";
 
 const sample = {
@@ -68,4 +69,32 @@ test("daily coverage counts distinct services and retains gaps and observed tota
     report(rows, "ledger").daily.map((d) => d.reportingServices),
     [0, 0, 1],
   );
+});
+
+test("pie slices reconcile to weekly failures for both fleet and service filters", () => {
+  const rows = [
+    { ...sample, date: "2026-10-01", errors: 40 },
+    { ...sample, date: "2026-10-09", errors: 3 },
+    { ...sample, date: "2026-10-10", errors: 0 },
+    { ...sample, service: "ledger", date: "2026-10-10", errors: 7 },
+  ];
+  const fleet = report(rows);
+  const service = report(rows, "search");
+  assert.deepEqual(pieSlices(fleet, false), [
+    { label: "ledger", errors: 7 },
+    { label: "search", errors: 3 },
+  ]);
+  assert.deepEqual(pieSlices(service, true), [
+    { label: "Oct 9", errors: 3 },
+    { label: "Oct 10", errors: 0 },
+  ]);
+  for (const [view, filtered] of [
+    [fleet, false],
+    [service, true],
+  ]) {
+    assert.equal(
+      pieSlices(view, filtered).reduce((n, s) => n + s.errors, 0),
+      view.current.errors,
+    );
+  }
 });

@@ -31,7 +31,7 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 
 const sections = [
   ["overview", "Overview"],
-  ["trend", "Error trend"],
+  ["trend", "Charts"],
   ["services", "Services"],
   ["quality", "Data quality"],
 ] as const;

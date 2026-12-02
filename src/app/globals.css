@@ -11,6 +11,14 @@
   --accent-ink: #204fae;
   --accent-soft: #f1f6ff;
   --accent-line: #d1dffb;
+  --slice-0: var(--accent);
+  --slice-1: #6f4aa5;
+  --slice-2: #167b77;
+  --slice-3: #b36a25;
+  --slice-4: #ae4e75;
+  --slice-5: #586b91;
+  --slice-6: #678237;
+  --slice-7: #916851;
   --chart-base: #9daec8;
   --warning: #825515;
   --warning-soft: #fff2d8;
@@ -326,7 +334,6 @@ main [id] {
 }
 small,
 .muted,
-.legend,
 .count {
   font-size: var(--text-xs);
   color: var(--muted);
@@ -335,84 +342,126 @@ small,
   grid-template-columns: minmax(0, 1.75fr) minmax(245px, 1fr);
   align-items: stretch;
 }
-.legend {
+.chart-header,
+.chart-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.trend {
+  container-type: inline-size;
+}
+@container (max-width: 400px) {
+  .chart-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.coverage-notes {
+  height: 1.75rem;
+  overflow: auto;
+}
+.chart-modes {
+  margin: 0;
+  min-width: 0;
   display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 2px;
+}
+.chart-modes button,
+.chart-footer button {
+  background: transparent;
+  border: 0;
+  font-size: var(--text-xs);
+  color: var(--muted);
+  font-weight: 550;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+}
+.chart-modes button[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--accent-ink);
+}
+.chart-modes button:hover,
+.chart-footer button:hover {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.chart-footer button {
+  border: 1px solid var(--line);
+}
+.chart-stage {
+  height: clamp(168px, 25dvh, 230px);
+  margin: var(--s4) 0 var(--s2);
+  min-width: 0;
+}
+.time-layout,
+.pie-layout,
+.canvas-frame,
+.chart-table {
+  height: 100%;
+  min-width: 0;
+}
+.canvas-frame {
+  min-height: 0;
+  position: relative;
+}
+.pie-layout {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(135px, 1fr);
+  gap: var(--s3);
+  align-items: center;
+}
+.pie-key {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  overflow: auto;
+  max-height: 100%;
+}
+.pie-key li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
+  font-size: var(--text-xs);
+  padding: 2px 0;
 }
-.legend i {
+.pie-key span {
+  overflow-wrap: anywhere;
+}
+.pie-key b {
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+}
+.pie-key i,
+.recent-key {
+  display: inline-block;
   width: 8px;
   height: 8px;
-  background: var(--accent);
   border-radius: 2px;
 }
-.plot {
-  display: flex;
-  gap: var(--s2);
-  height: 132px;
-  margin-top: var(--s5);
-}
-.axis,
-.x-axis {
-  font: 11px / 1.15 var(--font-mono);
-  color: var(--muted);
-}
-.axis {
-  width: 38px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.bars {
-  flex: 1;
-  display: flex;
-  align-items: end;
-  gap: 3px;
-  background: repeating-linear-gradient(
-    to top,
-    var(--line) 0 1px,
-    transparent 1px 49.5%
-  );
-}
-.bar-slot {
-  display: flex;
-  flex: 1;
-  align-items: end;
-  height: 100%;
-}
-.bar-slot i {
-  width: 100%;
-  background: var(--chart-base);
-  border-radius: 3px 3px 0 0;
-}
-.bar-slot .recent {
+.recent-key {
   background: var(--accent);
+  margin-right: 3px;
 }
-.bar-slot[data-partial="true"] {
-  border-bottom: 2px dashed var(--warning);
+.chart-table {
+  overflow: auto;
+  scrollbar-gutter: stable;
 }
-.bar-slot[data-partial="true"] i {
-  background: repeating-linear-gradient(
-    135deg,
-    var(--warning) 0 2px,
-    var(--warning-soft) 2px 5px
-  );
-}
-.x-axis {
-  display: flex;
-  justify-content: space-between;
-  margin: var(--s2) 0 0 46px;
+.chart-table table {
+  margin: 0;
 }
 .coverage {
   display: block;
   margin-top: var(--s2);
-  font-size: var(--text-xs);
   color: var(--warning);
-}
-.chart-data {
-  margin-top: var(--s2);
-  color: var(--muted);
   font-size: var(--text-xs);
 }
 summary {
@@ -635,21 +684,15 @@ tbody tr:last-child > * {
   .finding {
     padding: var(--s4);
   }
-  .bars {
-    gap: 2px;
-  }
-  .plot {
-    height: 110px;
-  }
   .table-wrap table {
     min-width: 510px;
   }
-  .chart-data th,
-  .chart-data td {
+  .chart-table th,
+  .chart-table td {
     padding-inline: var(--s1);
     font-size: var(--text-xs);
   }
-  .chart-data .coverage {
+  .chart-table .coverage {
     white-space: normal;
   }
 }

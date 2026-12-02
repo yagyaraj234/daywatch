@@ -22,10 +22,11 @@ The source of truth is [globals.css](src/app/globals.css). Use its CSS custom pr
 
 ## Components and behavior
 
-- **Workspace** holds the brand, section navigation, API link, and content. The 232px desktop rail switches to a sticky header and fixed bottom navigation below 1024px. Section anchors preserve the active service query. The skip link leads directly to the review.
+- **Workspace** holds the brand, section navigation, API link, and content. The 232px desktop rail switches to a sticky header and fixed bottom navigation below 1024px. The review pane owns vertical scrolling and reserves scrollbar space. Section anchors preserve the active service query. The skip link leads directly to the review.
 - **Metric** pairs an outline icon and label with a tabular value and a short explanation. Three columns become stacked rows on phones.
-- **Trend** uses blue for the latest seven days. Partial days have striped bars, a dashed baseline, and a visible coverage label. The daily table exposes exact values.
+- **Charts** offers line and bar views of daily error rates, with recent readings in blue. Missing rates create gaps. Partial days have a coverage note and an amber mark when a rate is available. The pie shows the latest week’s failures by service across the fleet, or by observed day within a selected service. **View data** swaps the plot for a keyboard-scrollable table in the same frame.
+- **Service filter** uses a Radix Select styled with the dashboard tokens. Its portaled menu supports keyboard navigation, typeahead, and Escape.
 - **Morning finding** uses the tinted panel for evidence and one primary action. Drilldown returns keyboard focus to the service selector. Filters survive refresh and browser navigation.
-- **Service breakdown** keeps identifiers left-aligned and numbers right-aligned. Signed values and explicit incomplete labels convey direction and coverage. Only the table scrolls horizontally on narrow screens.
+- **Service breakdown** keeps identifiers left-aligned and numbers right-aligned. Signed values and explicit incomplete labels convey direction and coverage. The table scrolls inside the card with sticky column headings.
 
-Shared components live in [ui.tsx](src/app/ui.tsx). Reporting components live in [dashboard.tsx](src/app/dashboard.tsx). Use native buttons, selects, links, and disclosures for their built-in keyboard behavior. Geist’s license is included with the [font](src/app/fonts/OFL.txt).
+Shared components live in [ui.tsx](src/app/ui.tsx). Reporting components live in [dashboard.tsx](src/app/dashboard.tsx). Use native buttons and links for actions and navigation. Geist’s license is included with the [font](src/app/fonts/OFL.txt).
