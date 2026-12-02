@@ -45,6 +45,8 @@ bun run lint
 bun run build
 ```
 
+For the keyboard regression tests, install the test browser once with `bun x playwright install --only-shell chromium`, then run `bun run test:e2e`. The suite starts its own production server.
+
 The data tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering, incomplete weeks, empty snapshots, daily coverage, and error shares. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
 
 ## One change with more time
