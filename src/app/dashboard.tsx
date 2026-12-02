@@ -2,13 +2,12 @@
 
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
-import { report, type Usage } from "@/lib/usage";
-
+import type { ReviewResponse } from "@/lib/dataset";
 import { ServiceFilter } from "./service-filter";
 import { Icon, Metric, Workspace } from "./ui";
-
 import { UsageChart } from "./usage-chart";
 import { dateLabel } from "./usage-chart-data";
+import { reviewUrl, updateQuery, useApi } from "./use-api";
 
 const number = new Intl.NumberFormat("en-US");
 const pct = (n: number | null, digits = 2) =>
@@ -28,29 +27,26 @@ function points(n: number) {
     return n > 0 ? "↑ <0.01 pp" : "↓ <0.01 pp";
   return `${n > 0 ? "+" : ""}${n.toFixed(2)} pp`;
 }
-export function Dashboard({
-  rows,
-  duplicates,
-  conflicts,
-}: {
-  rows: Usage[];
-  duplicates: number;
-  conflicts: number;
-}) {
-  const service = useSearchParams().get("service")?.trim().toLowerCase() ?? "";
+export function Dashboard({ initial }: { initial: ReviewResponse }) {
+  const requested =
+    useSearchParams().get("service")?.trim().toLowerCase() ?? "";
+  const request = useApi(reviewUrl(requested), {
+    url: reviewUrl(initial.service),
+    data: initial,
+  });
+  const {
+    service,
+    serviceNames: names,
+    review: view,
+    datasetQuality: { duplicates, conflicts },
+  } = request.data ?? initial;
   const selector = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   function chooseService(next: string) {
-    const url = new URL(window.location.href);
-    if (next) url.searchParams.set("service", next);
-    else url.searchParams.delete("service");
-    if (url.href !== window.location.href)
-      window.history.pushState(null, "", url);
+    updateQuery({ service: next });
     selector.current?.focus();
   }
-  const names = [...new Set(rows.map((r) => r.service))].sort();
-  const view = report(rows, service);
   if (!view)
     return (
       <main className="state">
@@ -61,15 +57,10 @@ export function Dashboard({
         </p>
       </main>
     );
-  if (service && !names.includes(service))
-    return (
-      <main className="state">
-        <h1>Unknown service</h1>
-        <a href="/">View all services</a>
-      </main>
-    );
   const { finding, current } = view;
-  const digits = finding ? comparisonDigits(finding.before, finding.rate) : 2;
+  const digits = finding
+    ? comparisonDigits(finding.previousErrorRatePct, finding.errorRatePct)
+    : 2;
   return (
     <Workspace inert={pickerOpen}>
       <div className="hero" id="overview" tabIndex={-1}>
@@ -81,7 +72,7 @@ export function Dashboard({
           </p>
         </div>
         <ServiceFilter
-          service={service}
+          service={requested}
           names={names}
           triggerRef={selector}
           open={pickerOpen}
@@ -89,6 +80,21 @@ export function Dashboard({
           onChange={chooseService}
         />
       </div>
+      {request.pending && (
+        <output className="request-status">
+          Loading review for {requested || "all services"}. Showing{" "}
+          {service || "all services"}…
+        </output>
+      )}
+      {request.error && (
+        <p className="request-status" role="alert">
+          Couldn’t load the review for {requested || "all services"}. Showing{" "}
+          {service || "all services"}.{" "}
+          <button type="button" onClick={request.retry}>
+            Retry
+          </button>
+        </p>
+      )}
       <div className="metrics">
         <Metric
           label="Total requests"
@@ -104,7 +110,7 @@ export function Dashboard({
         />
         <Metric
           label="Error rate"
-          value={pct(current.rate)}
+          value={pct(current.errorRatePct)}
           detail="Share of requests that failed"
           icon="rate"
         />
@@ -115,7 +121,7 @@ export function Dashboard({
           <p className="eyebrow">
             <Icon name="trend" /> Morning finding
           </p>
-          {finding && finding.delta !== null ? (
+          {finding && finding.changePp !== null ? (
             <>
               <h2>{finding.name}</h2>
               <p className="finding-lead">
@@ -123,11 +129,11 @@ export function Dashboard({
                   ? "Error rate rose this week"
                   : "Largest rise in error rate"}
               </p>
-              <strong>{points(finding.delta)}</strong>
+              <strong>{points(finding.changePp)}</strong>
               <p>
-                Up from <b>{pct(finding.before, digits)}</b> to{" "}
-                <b>{pct(finding.rate, digits)}</b> over the last two reporting
-                weeks.
+                Up from <b>{pct(finding.previousErrorRatePct, digits)}</b> to{" "}
+                <b>{pct(finding.errorRatePct, digits)}</b> over the last two
+                reporting weeks.
               </p>
               {!service && (
                 <button
@@ -141,12 +147,10 @@ export function Dashboard({
           ) : (
             <>
               <h2>
-                {view.services.every((s) => s.delta === null)
-                  ? "Comparison unavailable"
-                  : "No increase"}
+                {!view.hasComparison ? "Comparison unavailable" : "No increase"}
               </h2>
               <p>
-                {view.services.every((s) => s.delta === null)
+                {!view.hasComparison
                   ? "A comparison needs seven reporting days in each week."
                   : "The error rate held steady or fell compared with the previous week."}
               </p>
@@ -188,18 +192,18 @@ export function Dashboard({
                   </th>
                   <td>{number.format(s.requests)}</td>
                   <td>{number.format(s.errors)}</td>
-                  <td>{pct(s.rate)}</td>
+                  <td>{pct(s.errorRatePct)}</td>
                   <td>
                     <span
                       className={
-                        s.delta === null
+                        s.changePp === null
                           ? "unavailable"
-                          : s.delta > 0
+                          : s.changePp > 0
                             ? "up"
                             : "down"
                       }
                     >
-                      {s.delta === null ? "Incomplete" : points(s.delta)}
+                      {s.changePp === null ? "Incomplete" : points(s.changePp)}
                     </span>
                   </td>
                 </tr>

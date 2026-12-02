@@ -51,7 +51,7 @@ export function totals(rows: Usage[]) {
   return {
     requests,
     errors,
-    rate: requests ? (100 * errors) / requests : null,
+    errorRatePct: requests ? (100 * errors) / requests : null,
   };
 }
 
@@ -76,28 +76,52 @@ export function report(rows: Usage[], service = "") {
       const comparable =
         new Set(latest.map((row) => row.date)).size === 7 &&
         new Set(prior.map((row) => row.date)).size === 7;
-      const delta =
-        comparable && now.rate !== null && before.rate !== null
-          ? now.rate - before.rate
+      const changePp =
+        comparable && now.errorRatePct !== null && before.errorRatePct !== null
+          ? now.errorRatePct - before.errorRatePct
           : null;
-      return { name, ...now, before: before.rate, delta };
+      return {
+        name,
+        ...now,
+        previousErrorRatePct: before.errorRatePct,
+        changePp,
+      };
     })
-    .sort((a, b) => (b.delta ?? -Infinity) - (a.delta ?? -Infinity));
+    .sort((a, b) => (b.changePp ?? -Infinity) - (a.changePp ?? -Infinity));
   const daily = [];
   for (let date = dates[0]; date <= end; date = offset(date, 1)) {
     const readings = selected.filter((row) => row.date === date);
+    const reportingServices = new Set(readings.map((row) => row.service)).size;
     daily.push({
       date,
       ...totals(readings),
-      reportingServices: new Set(readings.map((row) => row.service)).size,
+      reportingServices,
+      partial: reportingServices < services.length,
     });
   }
+  const week = totals(current);
+  const failures = service
+    ? daily
+        .filter((day) => day.date >= start && day.reportingServices > 0)
+        .map((day) => ({ key: day.date, errors: day.errors }))
+    : services
+        .map((row) => ({ key: row.name, errors: row.errors }))
+        .sort((a, b) => b.errors - a.errors);
+
   return {
     start,
     end,
-    current: totals(current),
+    previousStart,
+    previousEnd: offset(start, -1),
+    current: week,
+    failureShares: failures.map((slice) => ({
+      ...slice,
+      sharePct: week.errors ? (100 * slice.errors) / week.errors : null,
+    })),
     services,
     daily,
-    finding: services.find((row) => row.delta !== null && row.delta > 0),
+    hasComparison: services.some((row) => row.changePp !== null),
+    finding:
+      services.find((row) => row.changePp !== null && row.changePp > 0) ?? null,
   };
 }
