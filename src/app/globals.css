@@ -529,6 +529,8 @@ summary:hover,
 }
 .table-wrap {
   overflow: auto;
+  /* Reserve the sticky header and focus outline when tabbing backwards. */
+  scroll-padding-block-start: 3rem;
   max-height: clamp(180px, 38dvh, 370px);
 }
 table {
