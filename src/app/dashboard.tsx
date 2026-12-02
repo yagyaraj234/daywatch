@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
 import { report, type Usage } from "@/lib/usage";
 
+import { ServiceFilter } from "./service-filter";
 import { Icon, Metric, Workspace } from "./ui";
 
 const number = new Intl.NumberFormat("en-US");
@@ -147,7 +148,7 @@ export function Dashboard({
   conflicts: number;
 }) {
   const service = useSearchParams().get("service")?.trim().toLowerCase() ?? "";
-  const selector = useRef<HTMLSelectElement>(null);
+  const selector = useRef<HTMLButtonElement>(null);
 
   function chooseService(next: string) {
     const url = new URL(window.location.href);
@@ -188,19 +189,12 @@ export function Dashboard({
             {view.end.slice(0, 4)} <span>·</span> Latest reporting week
           </p>
         </div>
-        <label className="filter">
-          Service
-          <select
-            ref={selector}
-            value={service}
-            onChange={(e) => chooseService(e.target.value)}
-          >
-            <option value="">All services</option>
-            {names.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
+        <ServiceFilter
+          service={service}
+          names={names}
+          triggerRef={selector}
+          onChange={chooseService}
+        />
       </div>
       <div className="metrics">
         <Metric

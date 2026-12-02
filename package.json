@@ -11,6 +11,8 @@
     "format": "biome format --write"
   },
   "dependencies": {
+    "@radix-ui/react-select": "^2.4.1",
+    "chart.js": "^4.6.2",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
