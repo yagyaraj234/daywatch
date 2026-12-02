@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useRef } from "react";
 import { report, type Usage } from "@/lib/usage";
 
 const number = new Intl.NumberFormat("en-US");
@@ -156,7 +157,17 @@ export function Dashboard({
   duplicates: number;
   conflicts: number;
 }) {
-  const [service, setService] = useState("");
+  const service = useSearchParams().get("service")?.trim().toLowerCase() ?? "";
+  const selector = useRef<HTMLSelectElement>(null);
+
+  function chooseService(next: string) {
+    const url = new URL(window.location.href);
+    if (next) url.searchParams.set("service", next);
+    else url.searchParams.delete("service");
+    if (url.href !== window.location.href)
+      window.history.pushState(null, "", url);
+    selector.current?.focus();
+  }
   const names = [...new Set(rows.map((r) => r.service))].sort();
   const view = report(rows, service);
   if (!view)
@@ -167,6 +178,13 @@ export function Dashboard({
           No usable readings in this snapshot. Check the{" "}
           <a href="/api/usage">usage API</a> for data quality details.
         </p>
+      </main>
+    );
+  if (service && !names.includes(service))
+    return (
+      <main>
+        <h1>Unknown service</h1>
+        <a href="/">View all services</a>
       </main>
     );
   const { finding, current } = view;
@@ -197,8 +215,9 @@ export function Dashboard({
           <label className="filter">
             Service
             <select
+              ref={selector}
               value={service}
-              onChange={(e) => setService(e.target.value)}
+              onChange={(e) => chooseService(e.target.value)}
             >
               <option value="">All services</option>
               {names.map((name) => (
@@ -266,7 +285,7 @@ export function Dashboard({
                 {!service && (
                   <button
                     type="button"
-                    onClick={() => setService(finding.name)}
+                    onClick={() => chooseService(finding.name)}
                   >
                     Review service <span aria-hidden="true">→</span>
                   </button>
@@ -315,7 +334,7 @@ export function Dashboard({
                       <button
                         className="service-name"
                         type="button"
-                        onClick={() => setService(s.name)}
+                        onClick={() => chooseService(s.name)}
                       >
                         {s.name}
                       </button>

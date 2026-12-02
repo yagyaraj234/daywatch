@@ -14,7 +14,7 @@ This installs locked dependencies and starts Next.js. Open [localhost:3000](http
 
 ## What the numbers mean
 
-The supplied snapshot covers October 1–30, 2026. The three headline numbers cover October 24–30, the latest seven calendar days in the file. The chart gives the full 30-day context. Selecting a service updates the metrics, chart, finding, and table together.
+The supplied snapshot covers October 1–30, 2026. The three headline numbers cover October 24–30, the latest seven calendar days in the file. The chart gives the full 30-day context. Selecting a service updates the metrics, chart, finding, and table together. The selection stays in the URL for refresh, sharing, and browser history.
 
 - **Total requests** measures traffic exposed to service failures.
 - **Failed requests** counts reported errors, giving the absolute impact.
