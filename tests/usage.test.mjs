@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { normalize, report } from "../src/lib/usage.ts";
+
+const sample = {
+  date: "2026-10-01",
+  region: "west",
+  service: "search",
+  requests: 50,
+  errors: 1,
+  p95_ms: null,
+  cost_usd: -1,
+};
+test("identical readings count once, conflicting service-region-days stay out regardless of order", () => {
+  const other = { ...sample, date: "2026-10-02" };
+  const input = [
+    sample,
+    { ...sample },
+    other,
+    { ...other, service: "SEARCH", errors: 2 },
+  ];
+  for (const sequence of [input, input.toReversed()]) {
+    const result = normalize(sequence);
+    assert.deepEqual(result.rows, [sample]);
+    assert.equal(result.duplicates, 1);
+    assert.equal(result.conflicts.length, 2);
+  }
+});
+
+test("filter uses the dataset clock, weights rates by requests and suppresses incomplete comparisons", () => {
+  const rows = Array.from({ length: 14 }, (_, i) => ({
+    ...sample,
+    date: `2026-10-${String(i + 1).padStart(2, "0")}`,
+    requests: i === 13 ? 700 : 50,
+    errors: i === 13 ? 44 : 1,
+  }));
+  const input = [...rows, { ...rows[0], service: "ledger" }];
+  const result = report(input, "search");
+  assert.deepEqual(result.current, { requests: 1000, errors: 50, rate: 5 });
+  assert.equal(result.finding.delta, 3);
+  assert.equal(result.services.length, 1);
+  const missing = report(input, "ledger");
+  assert.equal(missing.end, "2026-10-14");
+  assert.equal(missing.services[0].delta, null);
+  assert.equal(missing.finding, undefined);
+});
