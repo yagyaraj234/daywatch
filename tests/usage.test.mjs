@@ -52,6 +52,72 @@ test("empty or wholly disputed snapshots have no report", () => {
   assert.equal(report(disputed.rows), null);
 });
 
+test("a custom period compares weighted rates with the preceding period of equal length", () => {
+  const rows = [
+    ["2026-09-29", 100, 1, 0],
+    ["2026-09-30", 100, 1, 0],
+    ["2026-10-01", 100, 5, 1],
+    ["2026-10-02", 300, 15, 3],
+    ["2026-10-03", 100, 0, 20],
+  ].flatMap(([date, requests, searchErrors, ledgerErrors]) => [
+    { ...sample, date, requests, errors: searchErrors },
+    { ...sample, date, requests, service: "ledger", errors: ledgerErrors },
+  ]);
+  const range = { from: "2026-10-01", to: "2026-10-02" };
+  const fleet = report(rows, "", range);
+  assert.deepEqual(fleet.current, { requests: 800, errors: 24, rate: 3 });
+  assert.deepEqual(
+    fleet.daily.map((day) => day.date),
+    [range.from, range.to],
+  );
+  assert.equal(fleet.previousStart, "2026-09-29");
+  assert.equal(fleet.finding.name, "search");
+  assert.equal(fleet.finding.delta, 4);
+  const service = report(rows, "search", range);
+  assert.deepEqual(
+    pieSlices(service, true).map((day) => day.errors),
+    [5, 15],
+  );
+  const singleDay = report(rows, "", { from: "2026-10-03", to: "2026-10-03" });
+  assert.equal(singleDay.finding.name, "ledger");
+  assert.equal(singleDay.finding.delta, 19);
+});
+
+test("missing days and zero traffic cannot produce a worsening-service finding", () => {
+  const rows = [
+    sample,
+    { ...sample, region: "east" },
+    { ...sample, date: "2026-10-03", requests: 0, errors: 0 },
+    { ...sample, date: "2026-10-04", errors: 5 },
+  ];
+  const gap = report(rows, "", { from: "2026-10-03", to: "2026-10-04" });
+  assert.equal(gap.finding, undefined);
+  assert.equal(gap.services[0].delta, null);
+  const zeroTraffic = report(rows, "", {
+    from: "2026-10-04",
+    to: "2026-10-04",
+  });
+  assert.equal(zeroTraffic.finding, undefined);
+  const missing = report(rows, "", { from: "2026-10-02", to: "2026-10-02" });
+  assert.equal(missing.services[0].observedDays, 0);
+  assert.equal(missing.daily[0].rate, null);
+});
+
+test("invalid, incomplete and out-of-snapshot ranges fall back to the default report", () => {
+  const rows = [sample, { ...sample, date: "2026-12-01" }];
+  for (const [from, to] of [
+    ["2026-10-04", "2026-10-03"],
+    ["2026-09-30", "2026-10-01"],
+    ["2026-11-30", "2026-12-02"],
+    ["2026-11-31", "2026-12-01"],
+    ["2026-10-01", ""],
+    ["", "2026-10-03"],
+    ["2026-10-01", "2026-10-1"],
+  ]) {
+    assert.deepEqual(report(rows, "", { from, to }), report(rows));
+  }
+});
+
 test("daily coverage counts distinct services and retains gaps and observed totals", () => {
   const rows = [
     sample,
