@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pieSlices } from "../src/app/usage-chart-data.ts";
 import { normalize, report } from "../src/lib/usage.ts";
 
 const sample = {
@@ -37,13 +36,17 @@ test("filter uses the dataset clock, weights rates by requests and suppresses in
   }));
   const input = [...rows, { ...rows[0], service: "ledger" }];
   const result = report(input, "search");
-  assert.deepEqual(result.current, { requests: 1000, errors: 50, rate: 5 });
-  assert.equal(result.finding.delta, 3);
+  assert.deepEqual(result.current, {
+    requests: 1000,
+    errors: 50,
+    errorRatePct: 5,
+  });
+  assert.equal(result.finding.changePp, 3);
   assert.equal(result.services.length, 1);
   const missing = report(input, "ledger");
   assert.equal(missing.end, "2026-10-14");
-  assert.equal(missing.services[0].delta, null);
-  assert.equal(missing.finding, undefined);
+  assert.equal(missing.services[0].changePp, null);
+  assert.equal(missing.finding, null);
 });
 
 test("empty or wholly disputed snapshots have no report", () => {
@@ -80,20 +83,17 @@ test("pie slices reconcile to weekly failures for both fleet and service filters
   ];
   const fleet = report(rows);
   const service = report(rows, "search");
-  assert.deepEqual(pieSlices(fleet, false), [
-    { label: "ledger", errors: 7 },
-    { label: "search", errors: 3 },
+  assert.deepEqual(fleet.failureShares, [
+    { key: "ledger", errors: 7, sharePct: 70 },
+    { key: "search", errors: 3, sharePct: 30 },
   ]);
-  assert.deepEqual(pieSlices(service, true), [
-    { label: "Oct 9", errors: 3 },
-    { label: "Oct 10", errors: 0 },
+  assert.deepEqual(service.failureShares, [
+    { key: "2026-10-09", errors: 3, sharePct: 100 },
+    { key: "2026-10-10", errors: 0, sharePct: 0 },
   ]);
-  for (const [view, filtered] of [
-    [fleet, false],
-    [service, true],
-  ]) {
+  for (const view of [fleet, service]) {
     assert.equal(
-      pieSlices(view, filtered).reduce((n, s) => n + s.errors, 0),
+      view.failureShares.reduce((n, s) => n + s.errors, 0),
       view.current.errors,
     );
   }
