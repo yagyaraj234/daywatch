@@ -7,6 +7,9 @@ import { report, type Usage } from "@/lib/usage";
 import { ServiceFilter } from "./service-filter";
 import { Icon, Metric, Workspace } from "./ui";
 
+import { UsageChart } from "./usage-chart";
+import { dateLabel } from "./usage-chart-data";
+
 const number = new Intl.NumberFormat("en-US");
 const pct = (n: number | null, digits = 2) =>
   n === null ? "—" : `${n.toFixed(digits)}%`;
@@ -25,119 +28,6 @@ function points(n: number) {
     return n > 0 ? "↑ <0.01 pp" : "↓ <0.01 pp";
   return `${n > 0 ? "+" : ""}${n.toFixed(2)} pp`;
 }
-const dateLabel = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-
-function Trend({
-  daily,
-  start,
-  serviceCount,
-}: { serviceCount: number } & Pick<
-  NonNullable<ReturnType<typeof report>>,
-  "daily" | "start"
->) {
-  const partialDays = daily.filter(
-    (day) => day.reportingServices < serviceCount,
-  );
-  function coverage(count: number) {
-    return `Partial · ${count}/${serviceCount} ${serviceCount === 1 ? "service" : "services"}`;
-  }
-  const ceiling = Math.max(
-    1,
-    Math.ceil(Math.max(...daily.map((d) => d.rate ?? 0)) * 2) / 2,
-  );
-  return (
-    <section id="trend" className="panel trend">
-      <div className="panel-heading">
-        <h2>Daily error rate</h2>
-        <span className="legend">
-          <i /> Latest 7 days
-        </span>
-      </div>
-      <p className="muted">
-        {dateLabel(daily[0].date)} – {dateLabel(daily[daily.length - 1].date)}
-      </p>
-      <div
-        className="plot"
-        role="img"
-        aria-label={`Daily error rates. Scale 0 to ${ceiling} percent. Daily values follow in the chart data table.`}
-      >
-        <div className="axis">
-          <span>{ceiling}%</span>
-          <span>{ceiling / 2}%</span>
-          <span>0%</span>
-        </div>
-        <div className="bars">
-          {daily.map((d) => (
-            <div
-              key={d.date}
-              className="bar-slot"
-              data-partial={d.reportingServices < serviceCount}
-              title={[
-                dateLabel(d.date),
-                d.rate === null ? "No reading" : pct(d.rate),
-                d.reportingServices < serviceCount &&
-                  coverage(d.reportingServices),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            >
-              <i
-                className={d.date >= start ? "recent" : ""}
-                style={{ height: `${(100 * (d.rate ?? 0)) / ceiling}%` }}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="x-axis">
-        {[0, 7, 14, 21, daily.length - 1]
-          .filter((i, index, a) => i < daily.length && a.indexOf(i) === index)
-          .map((i) => (
-            <span key={i}>{dateLabel(daily[i].date)}</span>
-          ))}
-      </div>
-      {partialDays.map((day) => (
-        <p className="coverage" key={day.date}>
-          {dateLabel(day.date)} · {coverage(day.reportingServices)}
-        </p>
-      ))}
-      <details className="chart-data">
-        <summary>Daily values</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Requests</th>
-              <th>Error rate</th>
-            </tr>
-          </thead>
-          <tbody>
-            {daily.map((d) => (
-              <tr key={d.date}>
-                <td>
-                  {dateLabel(d.date)}
-                  {d.reportingServices < serviceCount && (
-                    <small className="coverage">
-                      {coverage(d.reportingServices)}
-                    </small>
-                  )}
-                </td>
-                <td>{d.reportingServices ? number.format(d.requests) : "—"}</td>
-                <td>{pct(d.rate)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
-    </section>
-  );
-}
-
 export function Dashboard({
   rows,
   duplicates,
@@ -217,11 +107,7 @@ export function Dashboard({
         />
       </div>
       <div className="analysis">
-        <Trend
-          daily={view.daily}
-          start={view.start}
-          serviceCount={view.services.length}
-        />
+        <UsageChart view={view} filtered={Boolean(service)} />
         <aside className="finding">
           <p className="eyebrow">
             <Icon name="trend" /> Morning finding

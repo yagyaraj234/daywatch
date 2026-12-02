@@ -14,7 +14,7 @@ This installs locked dependencies and starts Next.js. Open [localhost:3000](http
 
 ## What the numbers mean
 
-The supplied snapshot covers October 1–30, 2026. The three headline numbers cover October 24–30, the latest seven calendar days in the file. The chart gives the full 30-day context. Selecting a service updates the metrics, chart, finding, and table together. The selection stays in the URL for refresh, sharing, and browser history.
+The supplied snapshot covers October 1–30, 2026. The three headline numbers cover October 24–30, the latest seven calendar days in the file. Line and bar charts show the daily error rate across all 30 days. The pie shows each service’s share of the latest week’s errors. Filtering to one service shows the share by day. Select **View data** for exact figures. Selecting a service updates the metrics, chart, finding, and table together. The selection stays in the URL for refresh, sharing, and browser history.
 
 - **Total requests** measures traffic exposed to service failures.
 - **Failed requests** counts reported errors, giving the absolute impact.
@@ -45,7 +45,7 @@ bun run lint
 bun run build
 ```
 
-The data tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering incomplete weeks, empty snapshots, and daily coverage. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
+The data tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering, incomplete weeks, empty snapshots, daily coverage, and error shares. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
 
 ## One change with more time
 
