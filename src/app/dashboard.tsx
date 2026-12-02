@@ -4,7 +4,18 @@ import { useState } from "react";
 import { report, type Usage } from "@/lib/usage";
 
 const number = new Intl.NumberFormat("en-US");
-const pct = (n: number | null) => (n === null ? "—" : `${n.toFixed(2)}%`);
+const pct = (n: number | null, digits = 2) =>
+  n === null ? "—" : `${n.toFixed(digits)}%`;
+function comparisonDigits(before: number | null, after: number | null) {
+  let digits = 2;
+  while (
+    before !== after &&
+    pct(before, digits) === pct(after, digits) &&
+    digits < 15
+  )
+    digits++;
+  return digits;
+}
 function points(n: number) {
   if (n !== 0 && Math.abs(n) < 0.005)
     return n > 0 ? "↑ <0.01 pp" : "↓ <0.01 pp";
@@ -75,7 +86,14 @@ function Trend({
               key={d.date}
               className="bar-slot"
               data-partial={d.reportingServices < serviceCount}
-              title={`${dateLabel(d.date)} · ${d.rate === null ? "No reading" : pct(d.rate)}${d.reportingServices < serviceCount ? " · " + coverage(d.reportingServices) : ""}`}
+              title={[
+                dateLabel(d.date),
+                d.rate === null ? "No reading" : pct(d.rate),
+                d.reportingServices < serviceCount &&
+                  coverage(d.reportingServices),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             >
               <i
                 className={d.date >= start ? "recent" : ""}
@@ -152,6 +170,7 @@ export function Dashboard({
       </main>
     );
   const { finding, current } = view;
+  const digits = finding ? comparisonDigits(finding.before, finding.rate) : 2;
   return (
     <>
       <header>
@@ -240,8 +259,9 @@ export function Dashboard({
                 </p>
                 <strong>{points(finding.delta)}</strong>
                 <p>
-                  Up from <b>{pct(finding.before)}</b> to{" "}
-                  <b>{pct(finding.rate)}</b> over the last two reporting weeks.
+                  Up from <b>{pct(finding.before, digits)}</b> to{" "}
+                  <b>{pct(finding.rate, digits)}</b> over the last two reporting
+                  weeks.
                 </p>
                 {!service && (
                   <button
