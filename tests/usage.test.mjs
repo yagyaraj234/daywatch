@@ -50,3 +50,22 @@ test("empty or wholly disputed snapshots have no report", () => {
   const disputed = normalize([sample, { ...sample, errors: 2 }]);
   assert.equal(report(disputed.rows), null);
 });
+
+test("daily coverage counts distinct services and retains gaps and observed totals", () => {
+  const rows = [
+    sample,
+    { ...sample, region: "east" },
+    { ...sample, service: "ledger", date: "2026-10-03" },
+  ];
+  const fleet = report(rows);
+  assert.equal(fleet.services.length, 2);
+  assert.deepEqual(
+    fleet.daily.map((d) => d.reportingServices),
+    [1, 0, 1],
+  );
+  assert.equal(fleet.daily[0].requests, 100);
+  assert.deepEqual(
+    report(rows, "ledger").daily.map((d) => d.reportingServices),
+    [0, 0, 1],
+  );
+});

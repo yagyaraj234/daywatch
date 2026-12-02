@@ -30,7 +30,7 @@ The original [JSON file](data/service-usage.json) is included unchanged. Each re
 | --- | --- |
 | Two identical payments-api readings on Oct 12 | Count one. |
 | On Oct 19, Payments-API and payments-api refer to the same normalized key but have different readings | Trim and lowercase service names, group by date/service/region, and exclude both conflicting readings. Neither has evidence of precedence. The API exposes both under datasetQuality.conflicts. |
-| Web-gateway has no Oct 19 reading | Leave the gap visible in the service chart. Oct 19 fleet totals use available readings. Both web-gateway and payments-api lack a complete comparison week. |
+| Web-gateway has no Oct 19 reading | Leave the gap visible in the service chart. The chart and daily table mark Oct 19 as partial, with six of eight services reporting. Fleet totals use those readings. Both web-gateway and payments-api lack a complete comparison week. |
 | Two missing p95 latency values and one negative cost | Preserve source values. The chosen reliability metrics use request and error counts only. A negative charge could be a credit. |
 
 ## Implementation and verification
@@ -43,7 +43,7 @@ bun run lint
 bun run build
 ```
 
-The two tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering and incomplete weeks. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
+The data tests cover duplicate/conflicting readings in either input order, weighted rates, service filtering incomplete weeks, empty snapshots, and daily coverage. To spot-check the UI, select **Review service** under the search finding. The headline counts should match the search row. Choose **All services** to restore the fleet view.
 
 ## One change with more time
 

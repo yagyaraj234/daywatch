@@ -33,7 +33,17 @@ function Brand() {
 function Trend({
   daily,
   start,
-}: Pick<NonNullable<ReturnType<typeof report>>, "daily" | "start">) {
+  serviceCount,
+}: { serviceCount: number } & Pick<
+  NonNullable<ReturnType<typeof report>>,
+  "daily" | "start"
+>) {
+  const partialDays = daily.filter(
+    (day) => day.reportingServices < serviceCount,
+  );
+  function coverage(count: number) {
+    return `Partial · ${count}/${serviceCount} ${serviceCount === 1 ? "service" : "services"}`;
+  }
   const ceiling = Math.max(
     1,
     Math.ceil(Math.max(...daily.map((d) => d.rate ?? 0)) * 2) / 2,
@@ -64,7 +74,8 @@ function Trend({
             <div
               key={d.date}
               className="bar-slot"
-              title={`${dateLabel(d.date)} · ${d.rate === null ? "No reading" : pct(d.rate)}`}
+              data-partial={d.reportingServices < serviceCount}
+              title={`${dateLabel(d.date)} · ${d.rate === null ? "No reading" : pct(d.rate)}${d.reportingServices < serviceCount ? " · " + coverage(d.reportingServices) : ""}`}
             >
               <i
                 className={d.date >= start ? "recent" : ""}
@@ -81,6 +92,11 @@ function Trend({
             <span key={i}>{dateLabel(daily[i].date)}</span>
           ))}
       </div>
+      {partialDays.map((day) => (
+        <p className="coverage" key={day.date}>
+          {dateLabel(day.date)} · {coverage(day.reportingServices)}
+        </p>
+      ))}
       <details className="chart-data">
         <summary>Daily values</summary>
         <table>
@@ -94,8 +110,15 @@ function Trend({
           <tbody>
             {daily.map((d) => (
               <tr key={d.date}>
-                <td>{dateLabel(d.date)}</td>
-                <td>{d.rate === null ? "—" : number.format(d.requests)}</td>
+                <td>
+                  {dateLabel(d.date)}
+                  {d.reportingServices < serviceCount && (
+                    <small className="coverage">
+                      {coverage(d.reportingServices)}
+                    </small>
+                  )}
+                </td>
+                <td>{d.reportingServices ? number.format(d.requests) : "—"}</td>
                 <td>{pct(d.rate)}</td>
               </tr>
             ))}
@@ -198,7 +221,11 @@ export function Dashboard({
           </article>
         </div>
         <div className="analysis">
-          <Trend daily={view.daily} start={view.start} />
+          <Trend
+            daily={view.daily}
+            start={view.start}
+            serviceCount={view.services.length}
+          />
           <aside className="finding">
             <p className="eyebrow">
               <span aria-hidden="true">◎</span> Morning finding

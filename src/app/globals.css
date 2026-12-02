@@ -301,6 +301,18 @@ h2 {
 .bar-slot .recent {
   background: var(--green);
 }
+.bar-slot[data-partial="true"] {
+  border-bottom: 2px dashed #865721;
+}
+.bar-slot[data-partial="true"] i {
+  background: repeating-linear-gradient(135deg, #865721 0 2px, #f6e8ce 2px 5px);
+}
+.coverage {
+  display: block;
+  margin-top: 6px;
+  color: #765021;
+  font-size: 11px;
+}
 .x-axis {
   display: flex;
   justify-content: space-between;

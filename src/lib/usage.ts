@@ -83,10 +83,15 @@ export function report(rows: Usage[], service = "") {
       return { name, ...now, before: before.rate, delta };
     })
     .sort((a, b) => (b.delta ?? -Infinity) - (a.delta ?? -Infinity));
-  const daily = dates.map((date) => ({
-    date,
-    ...totals(selected.filter((row) => row.date === date)),
-  }));
+  const daily = [];
+  for (let date = dates[0]; date <= end; date = offset(date, 1)) {
+    const readings = selected.filter((row) => row.date === date);
+    daily.push({
+      date,
+      ...totals(readings),
+      reportingServices: new Set(readings.map((row) => row.service)).size,
+    });
+  }
   return {
     start,
     end,
